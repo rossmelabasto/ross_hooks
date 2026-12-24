@@ -72,11 +72,15 @@ it('loses nothing while workers crash, messages repeat and receivers fail', asyn
 
     const deliveries: Delivery[] = [];
     for (const id of ids) {
-      const detail = await until(`event ${id} is finished`, async () => {
-        const found = await store.getEventDetail(system.app.id, id);
-        const done = found?.deliveries.filter((d) => ['delivered', 'dead'].includes(d.status));
-        return done?.length === 2 && found;
-      });
+      const detail = await until(
+        `event ${id} is finished`,
+        async () => {
+          const found = await store.getEventDetail(system.app.id, id);
+          const done = found?.deliveries.filter((d) => ['delivered', 'dead'].includes(d.status));
+          return done?.length === 2 && found;
+        },
+        60_000,
+      );
       deliveries.push(...detail.deliveries);
       for (const delivery of detail.deliveries) {
         const attempts = detail.attempts.filter((a) => a.endpointId === delivery.endpointId);

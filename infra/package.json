@@ -3,11 +3,19 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
+  "scripts": {
+    "synth": "rm -rf cdk.out && cdk synth --quiet --all",
+    "check-bundles": "node scripts/check-bundles.ts",
+    "diff": "cdk diff",
+    "deploy": "cdk deploy"
+  },
   "dependencies": {
     "aws-cdk-lib": "^2.279.0",
     "constructs": "^10.8.1"
   },
   "devDependencies": {
+    "@ross-hooks/core": "workspace:*",
+    "@ross-hooks/functions": "workspace:*",
     "aws-cdk": "^2.1152.0",
     "esbuild": "^0.28.2"
   }

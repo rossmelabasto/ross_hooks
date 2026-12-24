@@ -148,6 +148,7 @@ export class Store {
       const page = await this.db.send(
         new QueryCommand({
           TableName: this.table,
+          ConsistentRead: true,
           KeyConditionExpression: 'pk = :pk AND begins_with(sk, :sk)',
           ExpressionAttributeValues: { ':pk': `APP#${appId}`, ':sk': 'EP#' },
           ExclusiveStartKey: start,
@@ -327,10 +328,10 @@ export class Store {
         (code) => code === 'ConditionalCheckFailed' || code === 'TransactionConflict',
       );
       if (!lostRace) throw error;
-      const saved = await this.get<{ eventId: string; fingerprint: string }>(idemKey, true);
+      const saved = await this.get<{ eventId: string; fingerprint: string }>(idemKey);
       if (!saved) throw error;
       if (saved.fingerprint !== fingerprint) return { kind: 'conflict' };
-      const original = await this.get<HookEvent>(keys.event(saved.eventId), true);
+      const original = await this.get<HookEvent>(keys.event(saved.eventId));
       if (!original) throw error;
       return { kind: 'duplicate', event: original };
     }
@@ -364,11 +365,14 @@ export class Store {
     const of = <T>(kind: string) => items.filter((i) => i.kind === kind).map((i) => strip<T>(i));
     const event = of<HookEvent>('event')[0];
     if (!event || event.appId !== appId) return undefined;
+    const deliveries = of<Delivery>('delivery').map(publicDelivery);
+    // A diagnosis explains a failure: once the delivery is replayed it no longer applies.
+    const dead = new Set(deliveries.filter((d) => d.status === 'dead').map((d) => d.endpointId));
     return {
       event,
-      deliveries: of<Delivery>('delivery').map(publicDelivery),
+      deliveries,
       attempts: of<Attempt>('attempt'),
-      diagnoses: of<Diagnosis>('diagnosis'),
+      diagnoses: of<Diagnosis>('diagnosis').filter((d) => dead.has(d.endpointId)),
     };
   }
 
@@ -455,7 +459,7 @@ export class Store {
       return { kind: 'claimed', delivery: strip<Delivery>(Attributes!) };
     } catch (error) {
       if (!(error instanceof ConditionalCheckFailedException)) throw error;
-      const current = await this.get<Delivery>(keys.delivery(ref.eventId, ref.endpointId), true);
+      const current = await this.get<Delivery>(keys.delivery(ref.eventId, ref.endpointId));
       return current?.seq === ref.seq && current.status === 'in_flight'
         ? { kind: 'busy' }
         : { kind: 'stale' };
@@ -671,9 +675,10 @@ export class Store {
 
   // Helpers
 
-  private async get<T>(key: { pk: string; sk: string }, consistent = false) {
+  /** Always the latest version: an old one could make a new event look expired and be dropped. */
+  private async get<T>(key: { pk: string; sk: string }) {
     const { Item } = await this.db.send(
-      new GetCommand({ TableName: this.table, Key: key, ConsistentRead: consistent }),
+      new GetCommand({ TableName: this.table, Key: key, ConsistentRead: true }),
     );
     return Item ? strip<T>(Item) : undefined;
   }

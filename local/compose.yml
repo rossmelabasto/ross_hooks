@@ -2,7 +2,7 @@ name: ross-hooks
 services:
   dynamodb:
     image: amazon/dynamodb-local:latest
-    command: ["-Xmx256m", "-jar", "DynamoDBLocal.jar", "-inMemory", "-sharedDb"]
+    command: ["-Xmx512m", "-jar", "DynamoDBLocal.jar", "-inMemory", "-sharedDb"]
     ports: ["127.0.0.1:18000:8000"]
   sqs:
     image: softwaremill/elasticmq-native:latest

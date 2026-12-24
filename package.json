@@ -18,7 +18,10 @@
     "dev": "tsx tools/src/dev.ts",
     "demo": "tsx tools/src/demo.ts",
     "admin": "tsx tools/src/admin.ts",
-    "bench": "tsx tools/src/bench.ts"
+    "bench": "tsx tools/src/bench.ts",
+    "dashboard": "pnpm --filter @ross-hooks/dashboard dev",
+    "diagnose": "cd services/diagnose && uv run python -m diagnose.local",
+    "synth": "pnpm --filter @ross-hooks/infra run synth"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.12",

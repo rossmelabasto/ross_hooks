@@ -25,7 +25,8 @@ export interface SendOptions {
 function kindOf(error: NodeJS.ErrnoException): ErrorKind {
   const code = error.code ?? '';
   if (code === 'BLOCKED_ADDRESS') return 'blocked_address';
-  if (code === 'ENOTFOUND' || code === 'EAI_AGAIN') return 'dns';
+  // The code depends on the system: Lambda reports an unknown host as EBUSY.
+  if (error.syscall === 'getaddrinfo') return 'dns';
   if (/CERT|TLS|SSL|EPROTO|SELF_SIGNED|UNABLE_TO/.test(code)) return 'tls';
   if (/^(ECONN|EPIPE|EHOST|ENET|ETIMEDOUT|HPE_)/.test(code)) return 'connection';
   return 'unknown';
