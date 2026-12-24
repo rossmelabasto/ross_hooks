@@ -6,7 +6,7 @@ Serverless on AWS (Lambda, DynamoDB Streams, SQS), in TypeScript, with a small P
 
 ![Overview of the dashboard](docs/images/dashboard-overview.webp)
 
-> **Status:** complete and tested locally. Not deployed to AWS yet.
+**[See it running](https://hooks.rossmel.com)**: a read-only demo with sample events, delivered and retried by the real system on AWS.
 
 ## Try it
 
@@ -65,7 +65,9 @@ pnpm test:integration   # the whole system against the emulators
 
 The chaos test publishes 150 events to two endpoints while workers crash at four different points, every queue batch is processed twice at once, and receivers fail one time in five. All 300 deliveries must arrive. It was checked by breaking the lease and the outbox on purpose: it fails. The lease token is a race too rare for chaos, so it has its own test with a fake clock.
 
-Measured locally on a Core Ultra 7 255HX, at 5 events per second: 249 ms median and 329 ms p95 from publishing to the receiver getting it (`pnpm bench`). The emulator is the limit there, so this says nothing about capacity on AWS.
+Measured locally on a Core Ultra 7 255HX, at 5 events per second: 249 ms median and 329 ms p95 from publishing to the receiver getting it (`pnpm bench`).
+
+On AWS, in `us-east-2`, a burst of 40 events published from a laptop took 617 ms median and 2.8 s p95 from being accepted to the first request to the receiver, cold starts included. That is one small run on December 24, 2026, not a capacity test.
 
 ## Deploy
 
@@ -75,7 +77,8 @@ Measured locally on a Core Ultra 7 255HX, at 5 events per second: 249 ms median 
 
 - All apps share one queue, so a very busy one can delay the others.
 - Deliveries stuck after a long outage are restarted with `pnpm admin reconcile`, by hand.
+- A new AWS account runs 10 functions at the same time. In a busy moment the API can answer 503: publish with an `idempotency-key` and retry.
 - Hourly statistics are approximate. The attempts are exact.
 - There is no sign-up: apps are created with `pnpm admin create-app`. Read-only keys, for a public demo for instance, come from `pnpm admin create-read-key`.
 
-Built by [Rossmel Abasto](https://portfolio.rossmel.com) with Claude Code. [Guía de estudio en español](docs/es/guia-de-estudio.md). MIT license.
+Built by [Rossmel Abasto](https://portfolio.rossmel.com) with Claude Code. MIT license.

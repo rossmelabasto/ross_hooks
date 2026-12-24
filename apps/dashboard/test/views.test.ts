@@ -131,3 +131,24 @@ describe('createApi', () => {
     ).rejects.toBeInstanceOf(ApiError);
   });
 });
+
+describe('a busy API', () => {
+  const answering = (...statuses: number[]) =>
+    vi.fn(async () => new Response('{}', { status: statuses.shift() ?? 200 }));
+  const call = (request: ReturnType<typeof answering>, method: 'GET' | 'POST') =>
+    createApi('rhk_x', { base: 'http://api', request: request as never })(method, '/v1/events');
+
+  it('is asked again for reads', async () => {
+    const request = answering(503, 429, 200);
+    await expect(call(request, 'GET')).resolves.toEqual({});
+    expect(request).toHaveBeenCalledTimes(3);
+  });
+
+  it('gives up after two retries, and never repeats a change', async () => {
+    const reads = answering(503, 503, 503);
+    await expect(call(reads, 'GET')).rejects.toMatchObject({ status: 503 });
+    const change = answering(503);
+    await expect(call(change, 'POST')).rejects.toMatchObject({ status: 503 });
+    expect([reads, change].map((r) => r.mock.calls.length)).toEqual([3, 1]);
+  });
+});

@@ -1,8 +1,8 @@
 # Deploying to AWS
 
-This guide goes from no AWS account to a running `dev` stage, and back to nothing. The templates are built and tested in CI, but this guide has not been followed on a real account yet. Where something could not be checked, it says so.
+This guide goes from no AWS account to a running `dev` stage, and back to nothing. It was followed on December 24, 2026 with a new account on the free plan, up to step 8. Deploying from GitHub and destroying everything have not been tried.
 
-Everything runs in one region, `us-east-1` by default: it is the region the prices below refer to.
+Everything runs in one region. The prices below are for `us-east-1`: check yours if it is another one.
 
 ## What gets created
 
@@ -27,43 +27,36 @@ Accounts created since July 15, 2025 choose between two plans. Both start with 1
 
 The free plan is the safe choice to try this. Upgrade before the 6 months end if the demo has to stay online.
 
-## 2. Protect the root user
+## 2. Sign in from the terminal
 
-1. Sign in as root, open **Security credentials** and add an MFA device. A passkey or an authenticator app works.
-2. Do not create access keys for root.
-3. After step 4, stop using root.
-
-## 3. Set a billing alert
-
-In **Billing and Cost Management > Budgets**, create a budget from the _Zero spend budget_ template with your email. It covers the time before the first deploy. The stack adds its own 5 USD budget, which counts spending before credits: otherwise the credits would hide it until they ran out.
-
-A budget only sends emails. It does not stop anything.
-
-## 4. Create the user for daily work
-
-As root, in **IAM > Users**:
-
-1. Create a user with console access. Attach `AdministratorAccess` and `SignInLocalDevelopmentAccess`. Bootstrapping creates roles, so it needs an administrator.
-2. Sign in as that user and add MFA to it.
-3. Do not create access keys. `aws login` gets temporary credentials from the console session.
-
-IAM Identity Center is what AWS recommends for teams, but giving it access to an account needs AWS Organizations, and joining an organization moves a free plan to the paid plan. For one person on the free plan, an IAM user with MFA and no access keys avoids that.
-
-Install the AWS CLI, version 2.32 or newer, and sign in:
+Install the [AWS CLI](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html), version 2.32 or newer. Do not create access keys: `aws login` gets temporary credentials from the browser.
 
 ```bash
-aws login
+aws login --region <your region>
 aws sts get-caller-identity
-export AWS_REGION=us-east-1
+export AWS_REGION=<your region>
 ```
 
-The session lasts up to 12 hours. If a tool does not understand this kind of session, hand it the temporary credentials:
+What comes before depends on how the account was created:
+
+- **With Google, GitHub or another provider** (the new experience, organized in projects): nothing else to do. AWS manages your permissions and assigns one region, which you can see in **AWS Settings**. Everything has to live there. Turn on two-step verification in the account you signed in with, because it now opens AWS too.
+- **With an email and a root user**: add MFA to root and do not create access keys for it. Then create an IAM user with console access, MFA, and the policies `AdministratorAccess` and `SignInLocalDevelopmentAccess`, and use only that one. IAM Identity Center is better for teams, but it moves a free plan to the paid plan.
+
+The session lasts up to 12 hours. If a tool does not understand it, hand it the temporary credentials:
 
 ```bash
 eval "$(aws configure export-credentials --format env)"
 ```
 
-## 5. Bootstrap
+## 3. Check the limits
+
+A new account may run only 10 functions at a time. That is enough for a demo, but a burst can make the API answer 503 for a moment. Ask for more, for free:
+
+```bash
+aws service-quotas request-service-quota-increase --service-code lambda --quota-code L-B99A9384 --desired-value 1000
+```
+
+## 4. Bootstrap
 
 Once per account and region:
 
@@ -72,7 +65,7 @@ pnpm install
 pnpm --filter @ross-hooks/infra exec cdk bootstrap "aws://$(aws sts get-caller-identity --query Account --output text)/$AWS_REGION"
 ```
 
-## 6. Deploy the dev stage
+## 5. Deploy the dev stage
 
 See what would be created, then create it:
 
@@ -105,7 +98,7 @@ aws ssm put-parameter --name /ross-hooks/llm-key --type SecureString --value "$L
 unset LLM_KEY
 ```
 
-## 7. Create an app
+## 6. Create an app
 
 There is no public sign-up. Whoever can write to the table creates the apps:
 
@@ -118,7 +111,7 @@ export API_KEY=rhk_...            # shown only once
 
 If you followed the local setup before, make sure that `DYNAMODB_ENDPOINT` is not set.
 
-## 8. Smoke test
+## 7. Smoke test
 
 You need a public HTTPS address that receives webhooks. A request inspector is enough.
 
@@ -140,7 +133,7 @@ curl -s "$API_URL/v1/events/<event id>" -H "authorization: Bearer $API_KEY"
 3. The receiver gets one request with `webhook-id`, `webhook-timestamp` and `webhook-signature`.
 4. The last call shows the delivery as `delivered` with one attempt. If it is still `scheduled`, look at the `ross-hooks-dev` dashboard in CloudWatch, then at the logs of `Dispatcher` and `Deliver`.
 
-## 9. Publish the dashboard as a demo
+## 8. Publish the dashboard as a demo
 
 Visitors see a sample app without signing in. They get in with a read-only key that stays on the server, and the API refuses any change made with it.
 
@@ -168,7 +161,7 @@ Two of the sample receivers always fail. Their deliveries reach **Failed** after
 
 The dashboard server shares each answer of the API between all visitors for 10 seconds, so the cost does not grow with the number of open tabs.
 
-## 10. Deploy from GitHub
+## 9. Deploy from GitHub
 
 GitHub signs a token that says which repository and branch a workflow runs on. AWS exchanges it for one hour of credentials, so there is no key to store or leak.
 
@@ -190,6 +183,8 @@ GitHub signs a token that says which repository and branch a workflow runs on. A
    ```
 
 3. Run it with `gh workflow run deploy.yml -f stage=dev`.
+
+On an account of the new experience, a policy of AWS may refuse sign-ins that come from GitHub. This was not tried.
 
 If the account already has a provider for `token.actions.githubusercontent.com`, the stack fails: AWS allows one per account.
 

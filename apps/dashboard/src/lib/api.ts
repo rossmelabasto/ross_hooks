@@ -24,6 +24,9 @@ export type Api = <T>(
 ) => Promise<T>;
 
 const TIMEOUT_MS = 8000;
+/** A new AWS account runs ten functions at a time, so a busy moment can refuse a request. */
+const BUSY_STATUS = [429, 503];
+const RETRY_DELAYS_MS = [200, 600];
 
 export const apiUrl = () =>
   (process.env.HOOKS_API_URL || 'http://127.0.0.1:14000').replace(/\/+$/, '');
@@ -40,8 +43,8 @@ export function createApi(
   return async <T>(method: string, path: string, body?: unknown): Promise<T> => {
     let status: number;
     let text: string;
-    try {
-      const response = await request(base + path, {
+    const send = () =>
+      request(base + path, {
         method,
         headers: {
           authorization: `Bearer ${apiKey}`,
@@ -53,6 +56,14 @@ export function createApi(
         redirect: 'error',
         signal: AbortSignal.timeout(TIMEOUT_MS),
       });
+    try {
+      let response = await send();
+      // Only reads: repeating a change could apply it twice.
+      for (const delay of method === 'GET' ? RETRY_DELAYS_MS : []) {
+        if (!BUSY_STATUS.includes(response.status)) break;
+        await new Promise((resolve) => setTimeout(resolve, delay));
+        response = await send();
+      }
       status = response.status;
       text = await response.text();
     } catch {
