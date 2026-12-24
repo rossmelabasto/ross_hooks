@@ -16,7 +16,9 @@
     "emulators": "docker compose -f local/compose.yml up -d --wait",
     "emulators:down": "docker compose -f local/compose.yml down",
     "dev": "tsx tools/src/dev.ts",
-    "demo": "tsx tools/src/demo.ts"
+    "demo": "tsx tools/src/demo.ts",
+    "admin": "tsx tools/src/admin.ts",
+    "bench": "tsx tools/src/bench.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.12",
