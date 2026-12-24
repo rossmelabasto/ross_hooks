@@ -1,0 +1,17 @@
+{
+  "name": "@ross-hooks/core",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@aws-sdk/client-dynamodb": "^3.1196.0",
+    "@aws-sdk/client-sqs": "^3.1196.0",
+    "@aws-sdk/lib-dynamodb": "^3.1196.0",
+    "@ross-hooks/signature": "workspace:*",
+    "ulid": "^3.0.2",
+    "zod": "^4.6.7"
+  }
+}

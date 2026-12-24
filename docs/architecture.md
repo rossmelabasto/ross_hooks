@@ -1,0 +1,66 @@
+# Architecture
+
+ross_hooks receives events from an app and delivers them as signed webhooks. It retries failures, never loses an accepted event, and keeps what could not be delivered so it can be sent again.
+
+```
+client ──POST /v1/events──▶ api ──▶ DynamoDB ──stream──▶ dispatcher ──▶ SQS deliveries ──▶ deliver ──▶ receiver
+                                       ▲                     │                                │
+                                       └─────────────────────┼────── result, next attempt ────┘
+                                                             └──▶ SQS diagnoses ──▶ diagnose (Python)
+```
+
+| Function   | Code                                          | Trigger                                 | Environment                                                                                                                              |
+| ---------- | --------------------------------------------- | --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| api        | `packages/functions/src/lambda/api.ts`        | API Gateway HTTP API, `$default` route  | `TABLE_NAME`                                                                                                                             |
+| dispatcher | `packages/functions/src/lambda/dispatcher.ts` | DynamoDB stream, partial batch failures | `TABLE_NAME`, `DELIVERIES_QUEUE_URL`, `DIAGNOSES_QUEUE_URL`                                                                              |
+| deliver    | `packages/functions/src/lambda/deliver.ts`    | SQS deliveries, partial batch failures  | `TABLE_NAME`, `DELIVERIES_QUEUE_URL`, optional `RETRY_SCHEDULE_SECONDS`, `DELIVERY_TIMEOUT_MS` (10000), `LEASE_MS`, `DISABLE_AFTER` (10) |
+| diagnose   | `services/diagnose` (Python)                  | SQS diagnoses, partial batch failures   | `TABLE_NAME`, `LLM_*`                                                                                                                    |
+
+`ALLOW_PRIVATE_TARGETS=true` is for local development only. It must never be set in AWS.
+
+## Rules that must hold
+
+1. **The table is the only source of truth.** The API and the workers write only to DynamoDB. The stream turns those writes into queue messages (transactional outbox), so there is no gap where an event is saved but not queued. The one exception is a message that arrives early: it is put back with the remaining delay, because SQS waits 15 minutes at most.
+2. **Every step can run twice.** The stream and SQS both deliver at least once. Fan-out writes are conditional, and each queue message carries the `seq` of the delivery: an old `seq` is dropped.
+3. **One sender at a time.** A worker claims a delivery with a lease and a random token. If it dies, the lease expires and another takes over; if it was only slow, its token no longer matches and its result is discarded.
+4. **Delivery is at least once.** A worker can die after the receiver answered and before saving it. Receivers must discard repeats using `webhook-id`, which never changes between retries.
+
+## Table
+
+One table, `pk` + `sk`, two indexes with all attributes, a stream with new and old images, TTL on `expiresAt`.
+
+| Item (`kind`) | pk             | sk                  | Indexes                                                       |
+| ------------- | -------------- | ------------------- | ------------------------------------------------------------- |
+| `app`         | `APP#<app>`    | `META`              |                                                               |
+| `api_key`     | `KEY#<sha256>` | `META`              |                                                               |
+| `endpoint`    | `APP#<app>`    | `EP#<endpoint>`     |                                                               |
+| `idempotency` | `APP#<app>`    | `IDEM#<key>`        |                                                               |
+| `stats`       | `APP#<app>`    | `STAT#<utc hour>`   |                                                               |
+| `event`       | `EV#<event>`   | `META`              | gsi1: `APP#<app>#EV` / event id                               |
+| `delivery`    | `EV#<event>`   | `DL#<endpoint>`     | gsi2, only when dead: `APP#<app>#DEAD` / `<event>#<endpoint>` |
+| `attempt`     | `EV#<event>`   | `AT#<endpoint>#<n>` |                                                               |
+| `diagnosis`   | `EV#<event>`   | `DX#<endpoint>`     |                                                               |
+
+The types live in `packages/core/src/types.ts` and the keys in `packages/core/src/table.ts`.
+
+## API
+
+`Authorization: Bearer rhk_…` on everything except `/health`. Errors are `{ "error": { "code", "message", "details"? } }`.
+
+| Route                                                                 | Answer                                                                                                         |
+| --------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `GET /health`                                                         | `{ ok }`                                                                                                       |
+| `GET /v1/me`                                                          | `{ app }`                                                                                                      |
+| `POST /v1/events` `{ type, data }`, optional `idempotency-key` header | 202 `{ id, createdAt, duplicate }`, 200 when repeated, 409 when the key was used with other content            |
+| `GET /v1/events?limit&cursor`                                         | `{ items, cursor? }`, newest first                                                                             |
+| `GET /v1/events/:id`                                                  | `{ event, deliveries, attempts, diagnoses }`                                                                   |
+| `POST /v1/events/:id/deliveries/:endpointId/replay`                   | 202 `{ delivery }`, 409 if it is not finished                                                                  |
+| `GET /v1/deliveries/dead?limit&cursor`                                | `{ items, cursor? }`                                                                                           |
+| `POST /v1/deliveries/dead/replay` `{ endpointId? }`                   | 202 `{ replayed, hasMore }`                                                                                    |
+| `GET /v1/endpoints`                                                   | `{ items }`                                                                                                    |
+| `POST /v1/endpoints` `{ url, description?, eventTypes? }`             | 201 `{ endpoint, secret }`                                                                                     |
+| `GET`, `PATCH`, `DELETE /v1/endpoints/:id`                            | `{ endpoint }`, 204 on delete. PATCH takes `url`, `description`, `eventTypes`, `status` (`active` or `paused`) |
+| `GET /v1/endpoints/:id/secret`                                        | `{ secret }`                                                                                                   |
+| `POST /v1/endpoints/:id/rotate-secret`                                | `{ secret, previousExpiresAt }`; the old one keeps signing for 24 hours                                        |
+| `POST /v1/endpoints/:id/test`                                         | 202 `{ id }`                                                                                                   |
+| `GET /v1/stats?hours` (1 to 168)                                      | `{ buckets }`, one per UTC hour, empty hours included                                                          |

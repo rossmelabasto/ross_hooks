@@ -1,0 +1,29 @@
+{
+  "name": "ross-hooks",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "lint": "biome check .",
+    "format": "biome check --write .",
+    "test": "vitest run --project unit",
+    "test:integration": "vitest run --project integration",
+    "emulators": "docker compose -f local/compose.yml up -d --wait",
+    "emulators:down": "docker compose -f local/compose.yml down",
+    "dev": "tsx tools/src/dev.ts",
+    "demo": "tsx tools/src/demo.ts"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.12",
+    "@types/aws-lambda": "^8.10.166",
+    "@types/node": "^26.6.12",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  }
+}
