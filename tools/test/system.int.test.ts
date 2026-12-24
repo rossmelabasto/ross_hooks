@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { Attempt, Delivery } from '@ross-hooks/core';
+import { reconcile } from '@ross-hooks/functions';
 import { afterEach, describe, expect, it } from 'vitest';
 import { type HarnessOptions, startHarness, until } from './harness.ts';
 
@@ -147,6 +148,44 @@ describe('delivery', () => {
       );
     });
     expect(total).toEqual({ events: 3, attempts: 6, failed: 3 });
+  });
+});
+
+describe('recovery', () => {
+  it('restarts deliveries and fan-outs whose messages were lost, once', async () => {
+    let losing = true;
+    const { app, call, deps, endpoint, receiver } = await start({
+      // Both failures of a long outage: records given up on, and messages that never arrive.
+      wrapDispatch: (dispatch) => async (batch) =>
+        losing && batch.Records.some((r) => r.dynamodb?.NewImage?.type?.S === 'lost.event')
+          ? { batchItemFailures: [] }
+          : dispatch(batch),
+      wrapDeliver: (deliver) => async (batch) =>
+        losing ? { batchItemFailures: [] } : deliver(batch),
+    });
+    await endpoint('/later');
+    const lostMessage = (await call('POST', '/v1/events', { type: 'a.b', data: 1 })).body.id;
+    await until('the first event was fanned out', async () => {
+      return (await call('GET', `/v1/events/${lostMessage}`)).body.deliveries.length === 1;
+    });
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    const lostFanOut = (await call('POST', '/v1/events', { type: 'lost.event', data: 2 })).body.id;
+    await new Promise((resolve) => setTimeout(resolve, 700));
+    losing = false;
+
+    const options = { sinceMs: 60_000, stuckAfterMs: 200 };
+    expect(await reconcile(deps.store, app.id, options)).toEqual({
+      checked: 2,
+      fannedOut: 1,
+      rescheduled: 1,
+    });
+    await finished(lostMessage);
+    await finished(lostFanOut);
+    expect(receiver.received).toHaveLength(2);
+    expect(await reconcile(deps.store, app.id, options)).toMatchObject({
+      fannedOut: 0,
+      rescheduled: 0,
+    });
   });
 });
 

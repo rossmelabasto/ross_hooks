@@ -570,6 +570,36 @@ export class Store {
     });
   }
 
+  /** Bumps `seq`, so a late message for the old one does nothing. Keeps the attempts used so far. */
+  async rescheduleStuck(delivery: Delivery, dueBeforeMs: number): Promise<boolean> {
+    const at = iso(this.now());
+    const updated = await this.conditional(() =>
+      this.db.send(
+        new UpdateCommand({
+          TableName: this.table,
+          Key: keys.delivery(delivery.eventId, delivery.endpointId),
+          UpdateExpression:
+            'SET #status = :scheduled, nextAttemptAt = :at, updatedAt = :at ' +
+            'ADD seq :one REMOVE leaseUntil, leaseToken',
+          ConditionExpression:
+            'seq = :seq AND ((#status = :scheduled AND nextAttemptAt < :due) ' +
+            'OR (#status = :inFlight AND leaseUntil < :dueMs))',
+          ExpressionAttributeNames: { '#status': 'status' },
+          ExpressionAttributeValues: {
+            ':scheduled': 'scheduled',
+            ':inFlight': 'in_flight',
+            ':at': at,
+            ':one': 1,
+            ':seq': delivery.seq,
+            ':due': iso(dueBeforeMs),
+            ':dueMs': dueBeforeMs,
+          },
+        }),
+      ),
+    );
+    return updated !== undefined;
+  }
+
   async listDead(appId: string, limit: number, cursor?: string): Promise<Page<Delivery>> {
     const page = await this.page<Delivery>('gsi2', keys.deadByApp(appId), limit, cursor);
     return { ...page, items: page.items.map(publicDelivery) };

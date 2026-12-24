@@ -11,13 +11,13 @@ import {
   hourOf,
   LATENCY_BUCKETS_MS,
   latencyBucket,
-  matchesEventType,
   type Outgoing,
   type Queue,
   type StatsDelta,
 } from '@ross-hooks/core';
 import type { DynamoDBBatchResponse, DynamoDBRecord, DynamoDBStreamEvent } from 'aws-lambda';
 import type { Deps } from './env.ts';
+import { fanOut } from './fan-out.ts';
 import { log } from './log.ts';
 
 type Image = Record<string, unknown> & { kind?: string };
@@ -41,16 +41,6 @@ interface Queued {
  */
 export function createDispatcher(deps: Deps) {
   const { store, deliveries, diagnoses } = deps;
-
-  async function fanOut(event: HookEvent, endpointsOf: (appId: string) => Promise<Endpoint[]>) {
-    const targets = (await endpointsOf(event.appId)).filter((endpoint) =>
-      event.targetEndpointId
-        ? endpoint.id === event.targetEndpointId
-        : endpoint.status === 'active' && matchesEventType(endpoint.eventTypes, event.type),
-    );
-    await Promise.all(targets.map((endpoint) => store.createDelivery(event, endpoint.id)));
-    await store.setEndpointCount(event.id, targets.length);
-  }
 
   return async (batch: DynamoDBStreamEvent): Promise<DynamoDBBatchResponse> => {
     const records = batch.Records.map((record) => ({
@@ -78,7 +68,11 @@ export function createDispatcher(deps: Deps) {
     records.forEach(({ after, before }, index) => {
       if (after?.kind === 'event' && !before) {
         const event = after as unknown as HookEvent;
-        fanOuts.push(fanOut(event, endpointsOf).catch((error) => fail(index, error)));
+        fanOuts.push(
+          endpointsOf(event.appId)
+            .then((endpoints) => fanOut(store, event, endpoints))
+            .catch((error) => fail(index, error)),
+        );
       }
       if (after?.kind !== 'delivery') return;
       const now = after as unknown as Delivery;
