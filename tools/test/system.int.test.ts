@@ -84,6 +84,24 @@ describe('delivery', () => {
     expect((await call('GET', '/v1/deliveries/dead')).body.items).toEqual([]);
   });
 
+  it('replays in bulk only what can succeed: chosen and active endpoints', async () => {
+    const { call, endpoint } = await start({ behaviour: () => 500, retrySchedule: '0.1' });
+    const one = await endpoint('/one');
+    const two = await endpoint('/two');
+    const { body } = await call('POST', '/v1/events', { type: 'a.b', data: 1 });
+    await finished(body.id, 2);
+    await until('both are listed', async () => {
+      return (await call('GET', '/v1/deliveries/dead')).body.items.length === 2;
+    });
+    await call('PATCH', `/v1/endpoints/${one}`, { status: 'paused' });
+    const replay = async (endpointId?: string) =>
+      (await call('POST', '/v1/deliveries/dead/replay', { endpointId })).body;
+    expect(await replay(one)).toEqual({ replayed: 0, hasMore: false });
+    expect(await replay()).toEqual({ replayed: 1, hasMore: false });
+    const again = await finished(body.id, 2);
+    expect(again.deliveries.find((d: Delivery) => d.endpointId === two).totalAttempts).toBe(4);
+  });
+
   it('gives up on slow receivers and records the reason', async () => {
     const { call, endpoint } = await start({
       behaviour: () => 'hang',
@@ -215,9 +233,12 @@ describe('secrets', () => {
     const ep = await endpoint('/rotating');
     const rotated = await call('POST', `/v1/endpoints/${ep}/rotate-secret`);
     expect(rotated.body.secret).toMatch(/^whsec_/);
+    expect((await call('POST', `/v1/endpoints/${ep}/rotate-secret`)).status).toBe(200);
     await finished((await call('POST', `/v1/endpoints/${ep}/test`)).body.id);
     expect(receiver.received[0]!.signatureOk).toBe(true); // the receiver still checks with the old one
-    expect((await call('GET', `/v1/endpoints/${ep}/secret`)).body.secret).toBe(rotated.body.secret);
+    expect((await call('GET', `/v1/endpoints/${ep}/secret`)).body.secret).not.toBe(
+      rotated.body.secret,
+    );
   });
 });
 

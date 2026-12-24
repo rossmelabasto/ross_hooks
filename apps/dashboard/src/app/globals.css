@@ -1,0 +1,172 @@
+@import "tailwindcss";
+
+/* Same values as brand.rossmel.com/marca-auto.css. In a layer, so the brand file wins when it loads. */
+@layer base {
+  :root {
+    --bg: #0a0a0a;
+    --bg-2: #171717;
+    --bg-3: #222222;
+    --line: #2e2e2e;
+    --muted: #929292;
+    --fg: #ebebeb;
+    --accent: #afff00;
+    --accent-ink: #0a0a0a;
+    --second-text: #a685fe;
+    --success: #afff00;
+    --danger: #ff3658;
+    --warning: #fd9905;
+    --info: #00d9fc;
+    color-scheme: dark;
+  }
+
+  @media (prefers-color-scheme: light) {
+    :root:not([data-theme="dark"]) {
+      --bg: #f3f3f3;
+      --bg-2: #e8e8e8;
+      --bg-3: #dedede;
+      --line: #d1d1d1;
+      --muted: #636363;
+      --fg: #121212;
+      --accent: #8002fe;
+      --accent-ink: #ffffff;
+      --second-text: #4b7101;
+      --success: #4b7101;
+      --danger: #dd0141;
+      --warning: #a16004;
+      --info: #037a8f;
+      color-scheme: light;
+    }
+  }
+
+  :root[data-theme="light"] {
+    --bg: #f3f3f3;
+    --bg-2: #e8e8e8;
+    --bg-3: #dedede;
+    --line: #d1d1d1;
+    --muted: #636363;
+    --fg: #121212;
+    --accent: #8002fe;
+    --accent-ink: #ffffff;
+    --second-text: #4b7101;
+    --success: #4b7101;
+    --danger: #dd0141;
+    --warning: #a16004;
+    --info: #037a8f;
+    color-scheme: light;
+  }
+}
+
+@theme {
+  --color-*: initial;
+  --radius-*: initial;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-bg-2: var(--bg-2);
+  --color-bg-3: var(--bg-3);
+  --color-line: var(--line);
+  --color-muted: var(--muted);
+  --color-fg: var(--fg);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-success: var(--success);
+  --color-danger: var(--danger);
+  --color-warning: var(--warning);
+  --color-info: var(--info);
+  --radius-ui: 3px;
+  --font-sans: var(--font-inter), system-ui, sans-serif;
+  --font-display: var(--font-chakra), system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains), ui-monospace, monospace;
+}
+
+@layer base {
+  html {
+    background: var(--bg);
+    color: var(--fg);
+    overflow-y: scroll;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    min-height: 100dvh;
+    font-size: 0.9375rem;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Ligatures would show characters that are not in the text people copy. */
+  code,
+  pre,
+  .font-mono {
+    font-variant-ligatures: none;
+  }
+
+  ::selection {
+    background: var(--accent);
+    color: var(--accent-ink);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  [tabindex="-1"]:focus-visible {
+    outline: none;
+  }
+
+  button,
+  select,
+  summary,
+  [type="radio"] {
+    cursor: pointer;
+  }
+
+  button:disabled {
+    cursor: not-allowed;
+  }
+
+  summary::-webkit-details-marker {
+    display: none;
+  }
+
+  dialog::backdrop {
+    background: rgb(0 0 0 / 0.6);
+  }
+}
+
+@utility link {
+  text-decoration-line: underline;
+  text-decoration-color: var(--line);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+
+  &:hover {
+    text-decoration-color: currentColor;
+  }
+}
+
+/* Long unbroken values (ids, URLs, answers) must wrap instead of widening the page. */
+@utility wrap-anywhere {
+  overflow-wrap: anywhere;
+}
+
+@utility pulse {
+  animation: pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

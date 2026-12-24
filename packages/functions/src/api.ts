@@ -1,5 +1,6 @@
 import {
   type App,
+  type Delivery,
   type Endpoint,
   type EndpointSecret,
   type HookEvent,
@@ -15,6 +16,8 @@ import { log } from './log.ts';
 const MAX_BODY_BYTES = 256 * 1024;
 const SECRET_OVERLAP_MS = 24 * 60 * 60 * 1000;
 const MAX_ENDPOINTS = 50;
+const MAX_BULK_REPLAY = 100;
+const MAX_SECRETS = 5;
 
 class HttpError extends Error {
   readonly status: number;
@@ -153,14 +156,30 @@ export function createApi(deps: Deps) {
     },
     'POST /v1/deliveries/dead/replay': async ({ app, body }) => {
       const { endpointId } = parse(bulkReplayBody, body() ?? {});
-      const { items, cursor } = await store.listDead(app.id, 100);
-      const chosen = items.filter((item) => !endpointId || item.endpointId === endpointId);
+      const endpoints = await store.listEndpoints(app.id);
+      // Sending to a paused or deleted endpoint would only fail again.
+      const ready = new Set(
+        endpoints
+          .filter(({ id, status }) => status === 'active' && (!endpointId || id === endpointId))
+          .map(({ id }) => id),
+      );
+      const chosen: Delivery[] = [];
+      let cursor: string | undefined;
+      do {
+        const page = await store.listDead(app.id, 100, cursor);
+        chosen.push(...page.items.filter((item) => ready.has(item.endpointId)));
+        cursor = page.cursor;
+      } while (cursor && chosen.length < MAX_BULK_REPLAY);
+      const batch = chosen.slice(0, MAX_BULK_REPLAY);
       const replayed = await Promise.all(
-        chosen.map((item) => store.replay(app.id, item.eventId, item.endpointId)),
+        batch.map((item) => store.replay(app.id, item.eventId, item.endpointId)),
       );
       return {
         status: 202,
-        body: { replayed: replayed.filter(Boolean).length, hasMore: cursor !== undefined },
+        body: {
+          replayed: replayed.filter(Boolean).length,
+          hasMore: chosen.length > batch.length || cursor !== undefined,
+        },
       };
     },
 
@@ -211,8 +230,14 @@ export function createApi(deps: Deps) {
         value: generateSecret(),
         createdAt: new Date(now).toISOString(),
       };
-      const previous = { ...endpoint.secrets[0]!, expiresAt };
-      await store.updateEndpoint(ctx.app.id, endpoint.id, { secrets: [secret, previous] });
+      const [current, ...older] = endpoint.secrets;
+      // Rotating twice in a day must not cut short the overlap promised the first time.
+      const stillValid = older.filter((old) => Date.parse(old.expiresAt ?? '') > now);
+      const secrets = [secret, { ...current!, expiresAt }, ...stillValid];
+      if (secrets.length > MAX_SECRETS) {
+        throw new HttpError(409, 'too_many_secrets', 'wait for an older secret to expire');
+      }
+      await store.updateEndpoint(ctx.app.id, endpoint.id, { secrets });
       return { status: 200, body: { secret: secret.value, previousExpiresAt: expiresAt } };
     },
     'POST /v1/endpoints/:id/test': async (ctx) => {

@@ -4,7 +4,7 @@ Reliable webhook delivery. Send it an event once; it signs it, delivers it to ev
 
 Serverless on AWS (Lambda, DynamoDB Streams, SQS), in TypeScript, with a small Python service that explains failures and a Next.js dashboard. Everything also runs on a laptop, with no AWS account.
 
-![Overview of the dashboard](docs/images/overview.png)
+![Overview of the dashboard](docs/images/dashboard-overview.webp)
 
 > **Status:** complete and tested locally. Not deployed to AWS yet.
 

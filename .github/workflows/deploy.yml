@@ -1,0 +1,57 @@
+name: Deploy
+
+on:
+  workflow_dispatch:
+    inputs:
+      stage:
+        description: Stage to deploy
+        type: choice
+        options: [dev, prod]
+        default: dev
+
+permissions:
+  contents: read
+  id-token: write # to ask GitHub for the token that AWS accepts
+
+concurrency:
+  group: deploy-${{ inputs.stage }}
+
+jobs:
+  deploy:
+    # Does nothing until the role exists. AWS also refuses any branch other than main.
+    if: vars.AWS_DEPLOY_ROLE_ARN != '' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # No `environment:` here: it would change the token's subject, and the role would reject it.
+    env:
+      STACK: RossHooks-${{ inputs.stage }}
+      STAGE: ${{ inputs.stage }}
+      ALERT_EMAIL: ${{ vars.ALERT_EMAIL }}
+      LLM_PROVIDER: ${{ vars.LLM_PROVIDER }}
+      LLM_MODEL: ${{ vars.LLM_MODEL }}
+      LLM_BASE_URL: ${{ vars.LLM_BASE_URL }}
+      LLM_API_KEY_PARAMETER: ${{ vars.LLM_API_KEY_PARAMETER }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 11
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION || 'us-east-1' }}
+      - name: Deploy
+        run: |
+          pnpm --filter @ross-hooks/infra run deploy "$STACK" --require-approval never \
+            -c stage="$STAGE" \
+            -c alertEmail="$ALERT_EMAIL" \
+            -c llmProvider="$LLM_PROVIDER" \
+            -c llmModel="$LLM_MODEL" \
+            -c llmBaseUrl="$LLM_BASE_URL" \
+            -c llmApiKeyParameter="$LLM_API_KEY_PARAMETER"
