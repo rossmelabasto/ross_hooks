@@ -6,7 +6,8 @@ import { useEffect, useRef, useState } from 'react';
 import { signOut } from '@/lib/actions';
 import { setPaused, useLiveState } from '@/lib/live';
 import { Clock } from './clock';
-import { Button, StatusMark } from './ui';
+import { useDemo } from './demo';
+import { Button, buttonClass, StatusMark } from './ui';
 
 const SECTIONS = [
   ['/', 'Overview'],
@@ -111,6 +112,7 @@ function applyTheme(theme: Theme) {
 function Menu({ appName, theme: initial }: { appName?: string; theme: Theme }) {
   const details = useRef<HTMLDetailsElement>(null);
   const [theme, setTheme] = useState(initial);
+  const demo = useDemo();
 
   useEffect(() => {
     const close = (event: Event) => {
@@ -136,7 +138,7 @@ function Menu({ appName, theme: initial }: { appName?: string; theme: Theme }) {
         Menu
       </summary>
       <div className="absolute right-0 top-full mt-1 w-64 rounded-ui border border-line bg-bg p-4">
-        <p className="text-sm text-muted">Signed in to</p>
+        <p className="text-sm text-muted">{demo ? 'Looking at' : 'Signed in to'}</p>
         <p className="wrap-anywhere font-medium">{appName ?? 'Unknown app'}</p>
         <fieldset className="mt-4 border-t border-line pt-4">
           <legend className="sr-only">Theme</legend>
@@ -164,11 +166,19 @@ function Menu({ appName, theme: initial }: { appName?: string; theme: Theme }) {
             ))}
           </div>
         </fieldset>
-        <form action={signOut} className="mt-4 border-t border-line pt-4">
-          <Button type="submit" className="w-full">
-            Sign out
-          </Button>
-        </form>
+        {demo ? (
+          <div className="mt-4 border-t border-line pt-4">
+            <Link href="/sign-in" className={`${buttonClass()} w-full`}>
+              Sign in with a key
+            </Link>
+          </div>
+        ) : (
+          <form action={signOut} className="mt-4 border-t border-line pt-4">
+            <Button type="submit" className="w-full">
+              Sign out
+            </Button>
+          </form>
+        )}
       </div>
     </details>
   );

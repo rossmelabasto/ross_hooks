@@ -16,6 +16,7 @@ import { summarize } from '@/lib/health';
 import { useLive } from '@/lib/live';
 import type { EndpointView } from '@/lib/views';
 import { Ago, Clock } from './clock';
+import { DemoLimits, useDemo } from './demo';
 import { ConfirmButton } from './dialog';
 import { EndpointForm } from './endpoint-form';
 import { StateLabel } from './endpoint-list';
@@ -29,6 +30,7 @@ export function EndpointDetail({ initial }: { initial: EndpointView }) {
   const router = useRouter();
   const [data, refresh] = useLive(`endpoints/${initial.endpoint.id}`, initial);
   const [notice, setNotice] = useState<NoticeState>();
+  const demo = useDemo();
   const { endpoint, dead, moreDead } = data;
   const { id, status } = endpoint;
   const summary = summarize([endpoint], dead)[0]!;
@@ -49,7 +51,7 @@ export function EndpointDetail({ initial }: { initial: EndpointView }) {
       <PageHeader
         title={name}
         actions={
-          status === 'active' ? (
+          demo ? undefined : status === 'active' ? (
             <ConfirmButton
               label="Pause"
               title="Pause this endpoint?"
@@ -91,17 +93,19 @@ export function EndpointDetail({ initial }: { initial: EndpointView }) {
         </p>
       </div>
 
-      <Section
-        title="Test"
-        text={
-          <>
-            Sends a <code className="font-mono">webhook.test</code> event here, even if the endpoint
-            is paused or listens to other types.
-          </>
-        }
-      >
-        <TestEvent endpointId={id} />
-      </Section>
+      {!demo && (
+        <Section
+          title="Test"
+          text={
+            <>
+              Sends a <code className="font-mono">webhook.test</code> event here, even if the
+              endpoint is paused or listens to other types.
+            </>
+          }
+        >
+          <TestEvent endpointId={id} />
+        </Section>
+      )}
 
       <Section
         title="Failed deliveries"
@@ -153,50 +157,56 @@ export function EndpointDetail({ initial }: { initial: EndpointView }) {
         )}
       </Section>
 
-      <Section
-        title="Signing secret"
-        text="Your receiver uses it to check that a request is genuine. Keep it out of code and logs."
-      >
-        <Secret id={id} />
-      </Section>
+      {demo ? (
+        <DemoLimits />
+      ) : (
+        <>
+          <Section
+            title="Signing secret"
+            text="Your receiver uses it to check that a request is genuine. Keep it out of code and logs."
+          >
+            <Secret id={id} />
+          </Section>
 
-      <Section
-        title="Settings"
-        text="Changes apply to the next attempt, retries of older events included."
-      >
-        <EndpointForm
-          key={endpoint.id}
-          endpoint={initial.endpoint}
-          submitLabel="Save changes"
-          action={(form) => updateEndpoint(id, form)}
-          onDone={() => say('Changes saved.')}
-        />
-      </Section>
+          <Section
+            title="Settings"
+            text="Changes apply to the next attempt, retries of older events included."
+          >
+            <EndpointForm
+              key={endpoint.id}
+              endpoint={initial.endpoint}
+              submitLabel="Save changes"
+              action={(form) => updateEndpoint(id, form)}
+              onDone={() => say('Changes saved.')}
+            />
+          </Section>
 
-      <Section
-        title="Delete"
-        text="Stops all deliveries to this URL. Past events and their attempts stay visible."
-      >
-        <ConfirmButton
-          label="Delete endpoint"
-          title="Delete this endpoint?"
-          confirm="Delete endpoint"
-          variant="danger"
-          action={() => deleteEndpoint(id)}
-          onDone={() => router.replace('/endpoints')}
-        >
-          <p className="wrap-anywhere">
-            <span className="text-fg">{name}</span> stops getting events and its secret is lost.
-            This cannot be undone.
-          </p>
-          {dead.length > 0 && (
-            <p>
-              {plural(dead.length, 'failed delivery', 'failed deliveries')} can no longer be
-              replayed.
-            </p>
-          )}
-        </ConfirmButton>
-      </Section>
+          <Section
+            title="Delete"
+            text="Stops all deliveries to this URL. Past events and their attempts stay visible."
+          >
+            <ConfirmButton
+              label="Delete endpoint"
+              title="Delete this endpoint?"
+              confirm="Delete endpoint"
+              variant="danger"
+              action={() => deleteEndpoint(id)}
+              onDone={() => router.replace('/endpoints')}
+            >
+              <p className="wrap-anywhere">
+                <span className="text-fg">{name}</span> stops getting events and its secret is lost.
+                This cannot be undone.
+              </p>
+              {dead.length > 0 && (
+                <p>
+                  {plural(dead.length, 'failed delivery', 'failed deliveries')} can no longer be
+                  replayed.
+                </p>
+              )}
+            </ConfirmButton>
+          </Section>
+        </>
+      )}
     </>
   );
 }
@@ -304,10 +314,6 @@ function Secret({ id }: { id: string }) {
           <p>
             You get a new secret. For 24 hours every request carries two signatures, one per secret,
             so the receiver keeps working while you change it.
-          </p>
-          <p>
-            If you rotated less than 24 hours ago, the oldest secret stops working right now: only
-            two are kept.
           </p>
         </ConfirmButton>
       </div>

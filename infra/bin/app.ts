@@ -16,6 +16,7 @@ new HooksStack(app, `RossHooks-${stage}`, {
   stage,
   alertEmail: context('alertEmail'),
   monthlyBudgetUsd: Number(context('monthlyBudgetUsd') ?? 5),
+  demoAppId: context('demoAppId'),
   llm: {
     provider: context('llmProvider') ?? 'none',
     model: context('llmModel'),

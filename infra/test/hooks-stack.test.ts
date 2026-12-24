@@ -31,6 +31,7 @@ interface Statement {
 }
 
 const template = synth();
+const withDemo = synth({ demoAppId: 'app_demo' });
 
 const find = (type: string, prefix: string, from = template) => {
   const matches = Object.entries(from.findResources(type)).filter(([id]) =>
@@ -346,4 +347,21 @@ it('has nothing with a fixed hourly price', () => {
   expect(types.filter(({ Type }) => /^AWS::(EC2|RDS|ECS|ElastiCache|KMS)::/.test(Type))).toEqual(
     [],
   );
+});
+
+describe('demo', () => {
+  it('is not created unless an app is given', () => {
+    template.resourceCountIs('AWS::Events::Rule', 0);
+  });
+
+  it('publishes on a schedule and can only touch the table', () => {
+    withDemo.hasResourceProperties('AWS::Events::Rule', { ScheduleExpression: 'rate(20 minutes)' });
+    expect(lambda('Demo', withDemo).properties.Environment.Variables.DEMO_APP_ID).toBe('app_demo');
+    const actions = Object.values(permissions('Demo', withDemo)).flat();
+    expect(actions.filter((action) => !action.startsWith('logs:')).sort()).toEqual([
+      'dynamodb:PutItem',
+      'dynamodb:Query',
+      'dynamodb:UpdateItem',
+    ]);
+  });
 });

@@ -1,5 +1,5 @@
-import { ApiError, createApi } from '@/lib/api';
-import { readKey } from '@/lib/session';
+import { ApiError } from '@/lib/api';
+import { apiFor, readSession } from '@/lib/session';
 import { resolveView } from '@/lib/views';
 
 const reply = (status: number, body: unknown) =>
@@ -9,10 +9,10 @@ export async function GET(request: Request, { params }: RouteContext<'/api/view/
   const search = Object.fromEntries(new URL(request.url).searchParams);
   const load = resolveView((await params).path, search);
   if (!load) return reply(404, { error: 'not_found' });
-  const key = await readKey();
-  if (!key) return reply(401, { error: 'unauthorized' });
+  const session = await readSession();
+  if (!session) return reply(401, { error: 'unauthorized' });
   try {
-    return reply(200, await load(createApi(key)));
+    return reply(200, await load(apiFor(session)));
   } catch (error) {
     if (!(error instanceof ApiError)) throw error;
     return reply(error.status || 502, { error: error.code });

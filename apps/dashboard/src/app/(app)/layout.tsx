@@ -1,15 +1,16 @@
 import type { App } from '@ross-hooks/core';
 import type { ReactNode } from 'react';
+import { DemoBanner, DemoProvider } from '@/components/demo';
 import { ConnectionBanner, Header } from '@/components/header';
 import { readPreferences } from '@/lib/preferences';
-import { requireApi } from '@/lib/session';
+import { apiFor, requireSession } from '@/lib/session';
 
 export default async function AppLayout({ children }: { children: ReactNode }) {
-  const [api, { theme }] = await Promise.all([requireApi(), readPreferences()]);
+  const [session, { theme }] = await Promise.all([requireSession(), readPreferences()]);
   // Pages report API problems. Here it only means there is no name to show.
-  const me = await api<{ app: App }>('GET', '/v1/me').catch(() => undefined);
+  const me = await apiFor(session)<{ app: App }>('GET', '/v1/me').catch(() => undefined);
   return (
-    <>
+    <DemoProvider demo={session.demo}>
       <a
         href="#content"
         className="absolute left-4 top-2 z-20 -translate-y-20 rounded-ui bg-accent px-3 py-2 text-accent-ink focus:translate-y-0"
@@ -17,6 +18,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
         Skip to content
       </a>
       <Header appName={me?.app.name} theme={theme} />
+      <DemoBanner />
       <ConnectionBanner />
       <main
         id="content"
@@ -25,6 +27,6 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
       >
         {children}
       </main>
-    </>
+    </DemoProvider>
   );
 }

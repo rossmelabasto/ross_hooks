@@ -22,6 +22,7 @@ import {
   type Diagnosis,
   type Endpoint,
   type HookEvent,
+  type KeyAccess,
   LATENCY_BUCKETS_MS,
   type StatsBucket,
 } from './types.ts';
@@ -84,31 +85,36 @@ export class Store {
 
   async createApp(name: string): Promise<{ app: App; apiKey: string }> {
     const app: App = { id: newId('app'), name, createdAt: iso(this.now()) };
-    const apiKey = newApiKey();
+    const { apiKey, item } = this.newKey(app.id, 'full');
     await this.db.send(
       new TransactWriteCommand({
         TransactItems: [
           { Put: { TableName: this.table, Item: { ...keys.app(app.id), kind: 'app', ...app } } },
-          {
-            Put: {
-              TableName: this.table,
-              Item: {
-                ...keys.apiKey(sha256(apiKey)),
-                kind: 'api_key',
-                appId: app.id,
-                createdAt: app.createdAt,
-              },
-            },
-          },
+          { Put: { TableName: this.table, Item: item } },
         ],
       }),
     );
     return { app, apiKey };
   }
 
-  async appForKey(apiKey: string): Promise<App | undefined> {
-    const key = await this.get<{ appId: string }>(keys.apiKey(sha256(apiKey)));
-    return key ? this.get<App>(keys.app(key.appId)) : undefined;
+  async createKey(appId: string, access: KeyAccess): Promise<string | undefined> {
+    if (!(await this.get<App>(keys.app(appId)))) return undefined;
+    const { apiKey, item } = this.newKey(appId, access);
+    await this.db.send(new PutCommand({ TableName: this.table, Item: item }));
+    return apiKey;
+  }
+
+  async authenticate(apiKey: string): Promise<{ app: App; access: KeyAccess } | undefined> {
+    const key = await this.get<{ appId: string; access: KeyAccess }>(keys.apiKey(sha256(apiKey)));
+    const app = key && (await this.get<App>(keys.app(key.appId)));
+    return app && { app, access: key.access };
+  }
+
+  private newKey(appId: string, access: KeyAccess) {
+    const apiKey = newApiKey();
+    const createdAt = iso(this.now());
+    const item = { ...keys.apiKey(sha256(apiKey)), kind: 'api_key', appId, access, createdAt };
+    return { apiKey, item };
   }
 
   // Endpoints

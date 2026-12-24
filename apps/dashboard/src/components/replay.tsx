@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { replayAllFailed, replayDelivery } from '@/lib/actions';
 import { plural } from '@/lib/format';
+import { useDemo } from './demo';
 import { ConfirmButton } from './dialog';
 import type { NoticeState } from './notice';
 import { Button } from './ui';
@@ -21,6 +22,7 @@ export function ReplayAll({
   inactive?: boolean;
   onNotice: (notice: NoticeState) => void;
 }) {
+  if (useDemo()) return null;
   return (
     <ConfirmButton
       label={label}
@@ -29,17 +31,10 @@ export function ReplayAll({
       action={() => replayAllFailed(endpointId)}
       onDone={({ replayed, hasMore }) => {
         const done = `${plural(replayed, 'delivery', 'deliveries')} scheduled again.`;
-        onNotice(
-          replayed === 0 && hasMore
-            ? {
-                tone: 'bad',
-                text: 'Nothing was replayed: a bulk replay only reads the 100 newest failures and none of them match. Replay these one by one.',
-              }
-            : {
-                tone: 'good',
-                text: hasMore ? `${done} There are more: run it again for the rest.` : done,
-              },
-        );
+        onNotice({
+          tone: 'good',
+          text: hasMore ? `${done} There are more: run it again for the rest.` : done,
+        });
       }}
     >
       <p>
@@ -52,7 +47,7 @@ export function ReplayAll({
       </p>
       {inactive && (
         <p className="text-fg">
-          Some belong to endpoints that are paused, disabled or deleted. Those fail again at once.
+          Some belong to endpoints that are paused, disabled or deleted. Those are skipped.
         </p>
       )}
     </ConfirmButton>
@@ -74,6 +69,7 @@ export function ReplayButton({
   onError: (message: string) => void;
 }) {
   const [busy, setBusy] = useState(false);
+  if (useDemo()) return null;
   return (
     <Button
       busy={busy}

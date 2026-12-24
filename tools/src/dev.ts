@@ -42,7 +42,7 @@ async function devKey(): Promise<string> {
   try {
     const { apiKey } = JSON.parse(readFileSync(STATE_FILE, 'utf8')) as { apiKey: string };
     // The emulator forgets everything when its container restarts.
-    if (await deps.store.appForKey(apiKey)) return apiKey;
+    if (await deps.store.authenticate(apiKey)) return apiKey;
   } catch {
     // First run.
   }

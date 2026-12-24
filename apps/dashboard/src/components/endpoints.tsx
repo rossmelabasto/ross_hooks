@@ -5,19 +5,23 @@ import { plural } from '@/lib/format';
 import { summarize } from '@/lib/health';
 import { useLive } from '@/lib/live';
 import type { EndpointsView } from '@/lib/views';
+import { useDemo } from './demo';
 import { EndpointList } from './endpoint-list';
 import { buttonClass, Empty, PageHeader } from './ui';
 
 export function Endpoints({ initial }: { initial: EndpointsView }) {
   const [{ endpoints, dead, moreDead }] = useLive('endpoints', initial);
+  const demo = useDemo();
   return (
     <>
       <PageHeader
         title="Endpoints"
         actions={
-          <Link href="/endpoints/new" className={buttonClass('primary')}>
-            Create endpoint
-          </Link>
+          !demo && (
+            <Link href="/endpoints/new" className={buttonClass('primary')}>
+              Create endpoint
+            </Link>
+          )
         }
       >
         <p>The URLs that receive your events. The ones with problems come first.</p>

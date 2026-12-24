@@ -27,6 +27,7 @@ jobs:
       STACK: RossHooks-${{ inputs.stage }}
       STAGE: ${{ inputs.stage }}
       ALERT_EMAIL: ${{ vars.ALERT_EMAIL }}
+      DEMO_APP_ID: ${{ vars.DEMO_APP_ID }}
       LLM_PROVIDER: ${{ vars.LLM_PROVIDER }}
       LLM_MODEL: ${{ vars.LLM_MODEL }}
       LLM_BASE_URL: ${{ vars.LLM_BASE_URL }}
@@ -51,6 +52,7 @@ jobs:
           pnpm --filter @ross-hooks/infra run deploy "$STACK" --require-approval never \
             -c stage="$STAGE" \
             -c alertEmail="$ALERT_EMAIL" \
+            -c demoAppId="$DEMO_APP_ID" \
             -c llmProvider="$LLM_PROVIDER" \
             -c llmModel="$LLM_MODEL" \
             -c llmBaseUrl="$LLM_BASE_URL" \

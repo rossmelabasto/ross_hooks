@@ -18,6 +18,9 @@ export interface App {
   createdAt: string;
 }
 
+/** `read` keys can look at everything except signing secrets, and change nothing. */
+export type KeyAccess = 'full' | 'read';
+
 export interface EndpointSecret {
   value: string;
   createdAt: string;

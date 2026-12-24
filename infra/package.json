@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "synth": "rm -rf cdk.out && cdk synth --quiet --all",
+    "synth": "rm -rf cdk.out && cdk synth --quiet --all -c demoAppId=app_check",
     "check-bundles": "node scripts/check-bundles.ts",
     "diff": "cdk diff",
     "deploy": "cdk deploy"

@@ -4,6 +4,8 @@ import { AccessLogFormat } from 'aws-cdk-lib/aws-apigateway';
 import { HttpApi, HttpStage, LogGroupLogDestination } from 'aws-cdk-lib/aws-apigatewayv2';
 import { HttpLambdaIntegration } from 'aws-cdk-lib/aws-apigatewayv2-integrations';
 import { AttributeType, Billing, StreamViewType, TableV2 } from 'aws-cdk-lib/aws-dynamodb';
+import { Rule, Schedule } from 'aws-cdk-lib/aws-events';
+import { LambdaFunction as LambdaTarget } from 'aws-cdk-lib/aws-events-targets';
 import { PolicyStatement } from 'aws-cdk-lib/aws-iam';
 import {
   Architecture,
@@ -33,6 +35,8 @@ export interface HooksStackProps extends StackProps {
   stage: string;
   alertEmail?: string;
   monthlyBudgetUsd: number;
+  /** Publishes sample events to this app, for the public demo. */
+  demoAppId?: string;
   llm: { provider: string; model?: string; baseUrl?: string; apiKeyParameter?: string };
 }
 
@@ -231,6 +235,19 @@ export class HooksStack extends Stack {
         reportBatchItemFailures: true,
       }),
     );
+
+    if (props.demoAppId) {
+      const demo = nodeFunction('Demo', {
+        timeout: Duration.seconds(30),
+        memorySize: 256,
+        environment: { DEMO_APP_ID: props.demoAppId },
+      });
+      allow(demo, ['dynamodb:Query', 'dynamodb:PutItem', 'dynamodb:UpdateItem'], table.tableArn);
+      new Rule(this, 'DemoSchedule', {
+        schedule: Schedule.rate(Duration.minutes(20)),
+        targets: [new LambdaTarget(demo, { retryAttempts: 0 })],
+      });
+    }
 
     const httpApi = new HttpApi(this, 'HttpApi', {
       apiName: `ross-hooks-${props.stage}`,

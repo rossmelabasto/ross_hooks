@@ -108,7 +108,7 @@ it('reads several pages to filter failures by endpoint, and stops', async () => 
 describe('createApi', () => {
   it('sends the key only to the configured server and refuses redirects', async () => {
     const request = vi.fn(async () => Response.json({ ok: true }));
-    await createApi('rhk_x', 'http://api', request as never)('GET', '/v1/me');
+    await createApi('rhk_x', { base: 'http://api', request: request as never })('GET', '/v1/me');
     const [url, init] = request.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toBe('http://api/v1/me');
     expect(init.redirect).toBe('error');
@@ -116,7 +116,7 @@ describe('createApi', () => {
   });
   it('turns every failure into an ApiError', async () => {
     const answering = (response: () => Promise<Response>) =>
-      createApi('rhk_x', 'http://api', response as never)('GET', '/v1/me');
+      createApi('rhk_x', { base: 'http://api', request: response as never })('GET', '/v1/me');
     const body = { error: { code: 'unauthorized', message: 'missing or wrong API key' } };
     await expect(answering(async () => Response.json(body, { status: 401 }))).rejects.toMatchObject(
       { status: 401, code: 'unauthorized' },

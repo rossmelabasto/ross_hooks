@@ -92,6 +92,7 @@ Pass the same `-c` options every time. A deploy without `alertEmail` removes the
 | `stage`                  | `dev`   | Part of the stack name. `dev` is disposable           |
 | `alertEmail`             | none    | Receives alarms and budget emails                     |
 | `monthlyBudgetUsd`       | `5`     | Budget for the whole account                          |
+| `demoAppId`              | none    | Publishes sample events to that app                   |
 | `llmProvider`            | `none`  | `openai_compatible` turns the model on                |
 | `llmModel`, `llmBaseUrl` | none    | Required with a provider                              |
 | `llmApiKeyParameter`     | none    | Name of the SSM parameter that holds the provider key |
@@ -139,7 +140,35 @@ curl -s "$API_URL/v1/events/<event id>" -H "authorization: Bearer $API_KEY"
 3. The receiver gets one request with `webhook-id`, `webhook-timestamp` and `webhook-signature`.
 4. The last call shows the delivery as `delivered` with one attempt. If it is still `scheduled`, look at the `ross-hooks-dev` dashboard in CloudWatch, then at the logs of `Dispatcher` and `Deliver`.
 
-## 9. Deploy from GitHub
+## 9. Publish the dashboard as a demo
+
+Visitors see a sample app without signing in. They get in with a read-only key that stays on the server, and the API refuses any change made with it.
+
+1. Create the sample app, for the address where the dashboard will be:
+
+   ```bash
+   pnpm admin create-demo https://hooks.example.com
+   ```
+
+2. Host `apps/dashboard` on any platform that runs Next.js. On Vercel, set the root directory to `apps/dashboard` and two variables for production. The second one is a secret:
+
+   | Variable         | Value                             |
+   | ---------------- | --------------------------------- |
+   | `HOOKS_API_URL`  | `ApiUrl`, without the final slash |
+   | `HOOKS_DEMO_KEY` | The read-only key from step 1     |
+
+3. Fill it once, then deploy the stack again so that it gets a new event every 20 minutes:
+
+   ```bash
+   pnpm admin run-demo <demo app id>
+   pnpm --filter @ross-hooks/infra run deploy RossHooks-dev -c alertEmail=you@example.com -c demoAppId=<demo app id>
+   ```
+
+Two of the sample receivers always fail. Their deliveries reach **Failed** after about nine hours, when the retries run out.
+
+The dashboard server shares each answer of the API between all visitors for 10 seconds, so the cost does not grow with the number of open tabs.
+
+## 10. Deploy from GitHub
 
 GitHub signs a token that says which repository and branch a workflow runs on. AWS exchanges it for one hour of credentials, so there is no key to store or leak.
 
@@ -157,6 +186,7 @@ GitHub signs a token that says which repository and branch a workflow runs on. A
    pnpm --filter @ross-hooks/infra run deploy RossHooks-GithubDeploy
    gh variable set AWS_DEPLOY_ROLE_ARN --body "<DeployRoleArn>"
    gh variable set ALERT_EMAIL --body "you@example.com"
+   gh variable set DEMO_APP_ID --body "<demo app id>"   # only with the demo
    ```
 
 3. Run it with `gh workflow run deploy.yml -f stage=dev`.

@@ -76,6 +76,6 @@ Measured locally on a Core Ultra 7 255HX, at 5 events per second: 249 ms median 
 - All apps share one queue, so a very busy one can delay the others.
 - Deliveries stuck after a long outage are restarted with `pnpm admin reconcile`, by hand.
 - Hourly statistics are approximate. The attempts are exact.
-- There is no sign-up: apps are created with `pnpm admin create-app`.
+- There is no sign-up: apps are created with `pnpm admin create-app`. Read-only keys, for a public demo for instance, come from `pnpm admin create-read-key`.
 
 Built by [Rossmel Abasto](https://portfolio.rossmel.com) with Claude Code. [Guía de estudio en español](docs/es/guia-de-estudio.md). MIT license.

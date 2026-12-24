@@ -276,6 +276,47 @@ describe('API', () => {
     expect((await call('GET', '/v1/events', undefined, headers)).body.items).toEqual([]);
   });
 
+  it('lets a read-only key look, but not change anything or see secrets', async () => {
+    const { app, call, deps, endpoint } = await start();
+    const ep = await endpoint('/mine');
+    const { body } = await call('POST', '/v1/events', { type: 'a.b', data: 1 });
+    await finished(body.id);
+    const headers = { authorization: `Bearer ${await deps.store.createKey(app.id, 'read')}` };
+    const as = (method: string, path: string, content?: unknown) =>
+      call(method, path, content, headers);
+    expect((await as('GET', '/v1/me')).body.access).toBe('read');
+    const readable = [
+      'events',
+      `events/${body.id}`,
+      'deliveries/dead',
+      'endpoints',
+      `endpoints/${ep}`,
+      'stats',
+    ];
+    for (const path of readable) {
+      const answer = await as('GET', `/v1/${path}`);
+      expect(answer.status, path).toBe(200);
+      expect(JSON.stringify(answer.body)).not.toContain('whsec_');
+    }
+    const forbidden = [
+      ['POST', 'events'],
+      ['POST', `events/${body.id}/deliveries/${ep}/replay`],
+      ['POST', 'deliveries/dead/replay'],
+      ['POST', 'endpoints'],
+      ['PATCH', `endpoints/${ep}`],
+      ['DELETE', `endpoints/${ep}`],
+      ['GET', `endpoints/${ep}/secret`],
+      ['GET', `endpoints/${ep}/secret/`],
+      ['POST', `endpoints/${ep}/rotate-secret`],
+      ['POST', `endpoints/${ep}/test`],
+    ] as const;
+    for (const [method, path] of forbidden) {
+      const answer = await as(method, `/v1/${path}`, method === 'GET' ? undefined : {});
+      expect(answer.status, `${method} ${path}`).toBe(403);
+    }
+    expect(await deps.store.createKey('app_nope', 'read')).toBeUndefined();
+  });
+
   it('pages through events, newest first', async () => {
     const { call } = await start();
     const ids: string[] = [];

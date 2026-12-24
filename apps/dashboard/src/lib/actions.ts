@@ -5,7 +5,7 @@ import { redirect } from 'next/navigation';
 import { type Api, ApiError, createApi } from './api';
 import { capitalize } from './format';
 import { isSameOrigin } from './same-origin';
-import { requireApi } from './session';
+import { apiFor, requireSession } from './session';
 import { API_KEY_PATTERN, SESSION_COOKIE, sessionCookieOptions } from './session-cookie';
 import type { Delivery, PublicEndpoint } from './types';
 import { ENDPOINT_ID, EVENT_ID } from './views';
@@ -23,7 +23,9 @@ async function assertSameOrigin() {
 
 async function mutate<T>(run: (api: Api) => Promise<T>): Promise<Result<T>> {
   await assertSameOrigin();
-  const api = await requireApi();
+  const session = await requireSession();
+  if (session.demo) return failure('The demo is read-only.');
+  const api = apiFor(session);
   try {
     return { ok: true, data: await run(api) };
   } catch (error) {

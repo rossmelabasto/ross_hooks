@@ -28,7 +28,15 @@ const TIMEOUT_MS = 8000;
 export const apiUrl = () =>
   (process.env.HOOKS_API_URL || 'http://127.0.0.1:14000').replace(/\/+$/, '');
 
-export function createApi(apiKey: string, base = apiUrl(), request: typeof fetch = fetch): Api {
+export interface ApiOptions {
+  base?: string;
+  request?: typeof fetch;
+}
+
+export function createApi(
+  apiKey: string,
+  { base = apiUrl(), request = fetch }: ApiOptions = {},
+): Api {
   return async <T>(method: string, path: string, body?: unknown): Promise<T> => {
     let status: number;
     let text: string;

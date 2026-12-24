@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useDemo } from '@/components/demo';
 
 /** Shared by every poller and by the control in the header. */
 interface LiveState {
@@ -12,6 +13,8 @@ interface LiveState {
 }
 
 const INTERVAL_MS = 2000;
+/** The server shares answers for 10 seconds in the demo, so asking sooner is useless. */
+const DEMO_INTERVAL_MS = 10_000;
 const RETRY_MS = 5000;
 const INITIAL: LiveState = { paused: false, down: false };
 
@@ -42,6 +45,7 @@ export const useLiveState = () =>
  */
 export function useLive<T>(path: string | undefined, initial: T): [T, () => void] {
   const { paused } = useLiveState();
+  const interval = useDemo() ? DEMO_INTERVAL_MS : INTERVAL_MS;
   const [data, setData] = useState(initial);
   const [source, setSource] = useState(initial);
   const lastText = useRef('');
@@ -76,7 +80,7 @@ export function useLive<T>(path: string | undefined, initial: T): [T, () => void
         if (response.status === 401) return window.location.assign('/sign-in?reason=revoked');
         // Gone, or not written yet when there is nothing on screen.
         if (response.status === 404) {
-          return hasData.current ? window.location.reload() : schedule(INTERVAL_MS);
+          return hasData.current ? window.location.reload() : schedule(interval);
         }
         if (!response.ok) throw new Error(`view answered ${response.status}`);
         if (state.failingSince) update({ failingSince: undefined });
@@ -85,7 +89,7 @@ export function useLive<T>(path: string | undefined, initial: T): [T, () => void
           hasData.current = true;
           setData(JSON.parse(text) as T);
         }
-        schedule(INTERVAL_MS);
+        schedule(interval);
       } catch {
         if (current.signal.aborted) return;
         if (!state.failingSince) update({ failingSince: Date.now() });
@@ -95,7 +99,7 @@ export function useLive<T>(path: string | undefined, initial: T): [T, () => void
     const onVisibility = () => (document.hidden ? clearTimeout(timer) : schedule(0));
 
     poll.current = run;
-    schedule(INTERVAL_MS);
+    schedule(interval);
     document.addEventListener('visibilitychange', onVisibility);
     return () => {
       stopped = true;
@@ -103,7 +107,7 @@ export function useLive<T>(path: string | undefined, initial: T): [T, () => void
       request?.abort();
       document.removeEventListener('visibilitychange', onVisibility);
     };
-  }, [path, paused]);
+  }, [path, paused, interval]);
 
   return [data, useCallback(() => poll.current(), [])];
 }

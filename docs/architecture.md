@@ -45,12 +45,12 @@ The types live in `packages/core/src/types.ts` and the keys in `packages/core/sr
 
 ## API
 
-`Authorization: Bearer rhk_…` on everything except `/health`. Errors are `{ "error": { "code", "message", "details"? } }`.
+`Authorization: Bearer rhk_…` on everything except `/health`. Read-only keys get 403 on anything that is not a GET, and on signing secrets. Errors are `{ "error": { "code", "message", "details"? } }`.
 
 | Route                                                                 | Answer                                                                                                         |
 | --------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
 | `GET /health`                                                         | `{ ok }`                                                                                                       |
-| `GET /v1/me`                                                          | `{ app }`                                                                                                      |
+| `GET /v1/me`                                                          | `{ app, access }`, where access is `full` or `read`                                                            |
 | `POST /v1/events` `{ type, data }`, optional `idempotency-key` header | 202 `{ id, createdAt, duplicate }`, 200 when repeated, 409 when the key was used with other content            |
 | `GET /v1/events?limit&cursor`                                         | `{ items, cursor? }`, newest first                                                                             |
 | `GET /v1/events/:id`                                                  | `{ event, deliveries, attempts, diagnoses }`                                                                   |

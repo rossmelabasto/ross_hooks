@@ -4,6 +4,7 @@ import {
   type Endpoint,
   type EndpointSecret,
   type HookEvent,
+  type KeyAccess,
   rejectUrl,
 } from '@ross-hooks/core';
 import { generateSecret } from '@ross-hooks/signature';
@@ -82,6 +83,7 @@ const publicEvent = ({ payload, ...event }: HookEvent) => ({
 
 interface Context {
   app: App;
+  access: KeyAccess;
   params: Record<string, string>;
   query: Record<string, string | undefined>;
   headers: Record<string, string | undefined>;
@@ -108,7 +110,7 @@ export function createApi(deps: Deps) {
   };
 
   const routes: Record<string, Handler> = {
-    'GET /v1/me': async ({ app }) => ({ status: 200, body: { app } }),
+    'GET /v1/me': async ({ app, access }) => ({ status: 200, body: { app, access } }),
 
     'POST /v1/events': async ({ app, body, headers }) => {
       const input = parse(publishBody, body());
@@ -258,7 +260,8 @@ export function createApi(deps: Deps) {
 
   const table = Object.entries(routes).map(([route, handler]) => {
     const [method, path] = route.split(' ') as [string, string];
-    return { method, segments: path.split('/'), handler };
+    const fullAccess = method !== 'GET' || path.endsWith('/secret');
+    return { method, segments: path.split('/'), handler, fullAccess };
   });
 
   function match(method: string, path: string) {
@@ -273,7 +276,7 @@ export function createApi(deps: Deps) {
         return /^[A-Za-z0-9_]{1,64}$/.test(parts[i]!);
       });
       if (!fits) continue;
-      if (route.method === method) return { handler: route.handler, params };
+      if (route.method === method) return { ...route, params };
       pathExists = true;
     }
     throw pathExists
@@ -284,11 +287,15 @@ export function createApi(deps: Deps) {
   async function route(event: APIGatewayProxyEventV2): Promise<Reply> {
     const { method, path } = event.requestContext.http;
     if (method === 'GET' && path === '/health') return { status: 200, body: { ok: true } };
-    const { handler, params } = match(method, path);
+    const { handler, params, fullAccess } = match(method, path);
 
     const apiKey = /^Bearer (rhk_[\w-]{32})$/.exec(event.headers.authorization ?? '')?.[1];
-    const app = apiKey ? await store.appForKey(apiKey) : undefined;
-    if (!app) throw new HttpError(401, 'unauthorized', 'missing or wrong API key');
+    const caller = apiKey ? await store.authenticate(apiKey) : undefined;
+    if (!caller) throw new HttpError(401, 'unauthorized', 'missing or wrong API key');
+    // Anything but an explicit `full` is read-only, so an unknown value never grants more.
+    if (fullAccess && caller.access !== 'full') {
+      throw new HttpError(403, 'read_only', 'this API key is read-only');
+    }
 
     const text = event.isBase64Encoded
       ? Buffer.from(event.body ?? '', 'base64').toString('utf8')
@@ -305,7 +312,7 @@ export function createApi(deps: Deps) {
       }
     };
     const query = event.queryStringParameters ?? {};
-    return handler({ app, params, query, headers: event.headers, body });
+    return handler({ ...caller, params, query, headers: event.headers, body });
   }
 
   return async (event: APIGatewayProxyEventV2): Promise<APIGatewayProxyStructuredResultV2> => {
