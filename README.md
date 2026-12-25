@@ -74,7 +74,7 @@ pnpm test:integration   # the whole system against the emulators
 
 The chaos test publishes 150 events to two endpoints while workers crash at four different points, every queue batch is processed twice at once, and receivers fail one time in five. All 300 deliveries must arrive. It was checked by breaking the lease and the outbox on purpose: it fails. The lease token is a race too rare for chaos, so it has its own test with a fake clock.
 
-Measured locally on a Core Ultra 7 255HX, at 5 events per second: 249 ms median and 329 ms p95 from publishing to the receiver getting it (`pnpm bench`).
+Measured locally on a Core Ultra 7 255HX, at 5 events per second: about 50 ms median and 75 ms p95 from publishing to the receiver getting it, the same in four runs of 100 events with freshly started emulators, on December 25, 2026 (`pnpm bench`).
 
 On AWS, in `us-east-2`, a burst of 40 events published from a laptop took 617 ms median and 2.8 s p95 from being accepted to the first request to the receiver, cold starts included. That is one small run on December 24, 2026, not a capacity test.
 
