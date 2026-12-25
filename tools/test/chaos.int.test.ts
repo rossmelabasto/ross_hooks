@@ -4,7 +4,7 @@ import { startHarness, until } from './harness.ts';
 
 const EVENTS = 150;
 
-/** Same sequence on every run, so a failure can be reproduced. */
+/** Same numbers on every run. Which call takes each one still depends on timing. */
 function seeded(seed: number) {
   let state = seed;
   return () => {
@@ -16,8 +16,11 @@ function seeded(seed: number) {
 it('loses nothing while workers crash, messages repeat and receivers fail', async () => {
   const random = seeded(42);
   const crashes = { beforeWork: 0, afterSending: 0, afterSaving: 0, dispatcher: 0 };
+  const calls = { ...crashes };
   const chance = (probability: number, name: keyof typeof crashes) => {
-    if (random() >= probability) return false;
+    // The second call always crashes: with luck alone, a run could skip a kind of crash.
+    calls[name]++;
+    if (random() >= probability && calls[name] !== 2) return false;
     crashes[name]++;
     return true;
   };
