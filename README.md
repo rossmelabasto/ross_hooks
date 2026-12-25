@@ -60,8 +60,9 @@ Delivery is **at least once**: a worker can die after the receiver answered and 
 
 - [`actions/publish`](actions/publish/action.yml) publishes an event from any GitHub workflow.
 - [`examples/telegram-worker`](examples/telegram-worker) receives webhooks, checks the signature and sends a Telegram message.
+- [`examples/payments-ledger`](examples/payments-ledger) books payments from webhooks in a double-entry ledger that stays correct with repeated, late and out-of-order events. It runs locally only.
 
-Both run for real: my deploys publish here, and I get a message when one fails.
+The first two run for real: my deploys publish here, and I get a message when one fails.
 
 ## Tests
 
