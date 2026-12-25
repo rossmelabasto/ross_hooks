@@ -1,0 +1,12 @@
+{
+  "name": "@ross-hooks/telegram-worker",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "deploy": "wrangler deploy"
+  },
+  "dependencies": {
+    "@ross-hooks/signature": "workspace:*"
+  }
+}

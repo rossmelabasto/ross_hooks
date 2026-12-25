@@ -58,6 +58,12 @@ importers:
         specifier: ^4.3.5
         version: 4.3.5
 
+  examples/telegram-worker:
+    dependencies:
+      '@ross-hooks/signature':
+        specifier: workspace:*
+        version: link:../../packages/signature
+
   infra:
     dependencies:
       aws-cdk-lib:

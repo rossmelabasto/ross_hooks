@@ -1,0 +1,28 @@
+name: Publish to ross_hooks
+description: Publishes an event about this workflow run. It never fails the job.
+inputs:
+  api-url: { description: Address of the API, required: true }
+  api-key: { description: API key, required: true }
+  type: { description: "Event type, like deploy.failed", required: true }
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        API_URL: ${{ inputs.api-url }}
+        API_KEY: ${{ inputs.api-key }}
+        TYPE: ${{ inputs.type }}
+        BRANCH: ${{ github.ref_name }}
+      run: |
+        # Forks and new clones have no key.
+        [ -n "$API_KEY" ] || { echo "no API key, nothing published"; exit 0; }
+        body=$(jq -n --arg type "$TYPE" --arg project "${GITHUB_REPOSITORY#*/}" \
+          --arg message "$GITHUB_WORKFLOW, $BRANCH ${GITHUB_SHA:0:7}" \
+          --arg url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
+          '{type: $type, data: {project: $project, message: $message, url: $url}}')
+        # The key goes through stdin, away from the process list. Retries are safe: same idempotency key.
+        printf 'header = "authorization: Bearer %s"\n' "$API_KEY" |
+          curl --config - --silent --show-error --fail-with-body --retry 4 --max-time 15 \
+            --header "idempotency-key: gh-$GITHUB_REPOSITORY_ID-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$TYPE" \
+            --header 'content-type: application/json' --data "$body" "$API_URL/v1/events" ||
+          echo "::warning::the event was not published"

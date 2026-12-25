@@ -3,5 +3,6 @@ packages:
   - infra
   - tools
   - apps/*
+  - examples/*
 allowBuilds:
   esbuild: true

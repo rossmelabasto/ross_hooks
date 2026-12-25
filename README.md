@@ -56,6 +56,13 @@ Delivery is **at least once**: a worker can die after the receiver answered and 
 
 [Architecture](docs/architecture.md) has the invariants, the table design and the API.
 
+## Use it from your projects
+
+- [`actions/publish`](actions/publish/action.yml) publishes an event from any GitHub workflow.
+- [`examples/telegram-worker`](examples/telegram-worker) receives webhooks, checks the signature and sends a Telegram message.
+
+Both run for real: my deploys publish here, and I get a message when one fails.
+
 ## Tests
 
 ```bash

@@ -89,3 +89,16 @@ jobs:
       - run: pnpm --filter @ross-hooks/dashboard run typecheck
       - run: pnpm --filter @ross-hooks/dashboard test
       - run: pnpm --filter @ross-hooks/dashboard build
+
+  report:
+    if: always() && github.event_name == 'push'
+    needs: [check, integration, diagnose, dashboard]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./actions/publish
+        with:
+          api-url: ${{ vars.ROSS_HOOKS_URL }}
+          api-key: ${{ secrets.ROSS_HOOKS_KEY }}
+          type: ${{ contains(needs.*.result, 'failure') && 'ci.failed' || 'ci.passed' }}
