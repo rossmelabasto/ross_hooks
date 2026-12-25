@@ -60,9 +60,10 @@ Delivery is **at least once**: a worker can die after the receiver answered and 
 
 - [`actions/publish`](actions/publish/action.yml) publishes an event from any GitHub workflow.
 - [`examples/telegram-worker`](examples/telegram-worker) receives webhooks, checks the signature and sends a Telegram message.
-- [`examples/payments-ledger`](examples/payments-ledger) books payments from webhooks in a double-entry ledger that stays correct with repeated, late and out-of-order events. It runs locally only.
+- [`examples/payments-ledger`](examples/payments-ledger) books payments from webhooks in a double-entry ledger that stays correct with repeated, late and out-of-order events.
+- [`examples/kafka`](examples/kafka) copies every event to a Kafka topic, for consumers that need the whole history. [Kafka vs SQS](docs/kafka-vs-sqs.md) explains, with measurements, why deliveries stay on SQS.
 
-The first two run for real: my deploys publish here, and I get a message when one fails.
+The last two run locally only. The first two run for real: my deploys publish here, and I get a message when one fails.
 
 ## Tests
 

@@ -24,7 +24,7 @@ export default defineConfig({
         },
       },
       // Apart, because each needs its own containers.
-      ...['payments-ledger'].map((example) => ({
+      ...['payments-ledger', 'kafka'].map((example) => ({
         test: {
           name: example,
           include: [`examples/${example}/test/**/*.int.test.ts`],
