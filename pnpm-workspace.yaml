@@ -5,4 +5,5 @@ packages:
   - apps/*
   - examples/*
 allowBuilds:
+  "@confluentinc/kafka-javascript": true
   esbuild: true

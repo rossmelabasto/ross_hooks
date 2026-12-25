@@ -1,0 +1,27 @@
+name: ross-hooks-kafka
+services:
+  redpanda:
+    image: redpandadata/redpanda:v26.3.2
+    command:
+      - redpanda start
+      - --mode dev-container
+      - --smp 1
+      - --memory 512M
+      - --kafka-addr 0.0.0.0:9092
+      - --advertise-kafka-addr 127.0.0.1:19092
+      - --schema-registry-addr 0.0.0.0:8081
+    ports: ["127.0.0.1:19092:9092", "127.0.0.1:18081:8081"]
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://127.0.0.1:8081/status/ready"]
+      interval: 1s
+      retries: 60
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_PASSWORD: local
+    ports: ["127.0.0.1:15434:5432"]
+    tmpfs: [/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres", "-h", "127.0.0.1"]
+      interval: 1s
+      retries: 30

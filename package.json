@@ -21,6 +21,13 @@
     "bench": "tsx tools/src/bench.ts",
     "dashboard": "pnpm --filter @ross-hooks/dashboard dev",
     "diagnose": "cd services/diagnose && uv run python -m diagnose.local",
+    "payments": "docker compose -f examples/payments-ledger/compose.yml up -d --wait && tsx examples/payments-ledger/src/demo.ts",
+    "payments:test": "vitest run --project payments-ledger",
+    "payments:down": "docker compose -f examples/payments-ledger/compose.yml down",
+    "kafka": "pnpm emulators && docker compose -f examples/kafka/compose.yml up -d --wait && tsx examples/kafka/src/demo.ts",
+    "kafka:test": "vitest run --project kafka",
+    "kafka:bench": "tsx examples/kafka/src/bench.ts",
+    "kafka:down": "docker compose -f examples/kafka/compose.yml down",
     "synth": "pnpm --filter @ross-hooks/infra run synth"
   },
   "devDependencies": {

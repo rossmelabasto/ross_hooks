@@ -54,6 +54,30 @@ jobs:
         if: failure()
         run: docker compose -f local/compose.yml logs --tail 100
 
+  examples:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        example: [payments-ledger, kafka]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 11
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm emulators
+      - run: docker compose -f examples/${{ matrix.example }}/compose.yml up -d --wait
+      - run: pnpm vitest run --project ${{ matrix.example }}
+      - name: Container logs
+        if: failure()
+        run: docker compose -f examples/${{ matrix.example }}/compose.yml logs --tail 100
+
   diagnose:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -92,7 +116,7 @@ jobs:
 
   report:
     if: always() && github.event_name == 'push'
-    needs: [check, integration, diagnose, dashboard]
+    needs: [check, integration, examples, diagnose, dashboard]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

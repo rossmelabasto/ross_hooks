@@ -23,6 +23,16 @@ export default defineConfig({
           fileParallelism: false,
         },
       },
+      // Apart, because each needs its own containers.
+      ...['payments-ledger', 'kafka'].map((example) => ({
+        test: {
+          name: example,
+          include: [`examples/${example}/test/**/*.int.test.ts`],
+          testTimeout: 40_000,
+          hookTimeout: 30_000,
+          fileParallelism: false,
+        },
+      })),
     ],
   },
 });
