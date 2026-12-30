@@ -76,6 +76,8 @@ export async function startHarness(options: HarnessOptions = {}) {
 
   return {
     app,
+    apiKey,
+    url: `http://127.0.0.1:${address.port}`,
     call,
     deps,
     receiver,

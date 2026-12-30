@@ -29,6 +29,8 @@ jobs:
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test
+      - name: Build the packages for npm
+        run: pnpm --filter ross-hooks-mcp run build
       - name: Build the CloudFormation templates and the function bundles
         run: pnpm --filter @ross-hooks/infra run synth
       - name: Load every bundle the way Lambda does
@@ -115,7 +117,8 @@ jobs:
       - run: pnpm --filter @ross-hooks/dashboard build
 
   report:
-    if: always() && github.event_name == 'push'
+    # Not when cancelled: a newer push took over, and this one neither passed nor failed.
+    if: ${{ !cancelled() && github.event_name == 'push' }}
     needs: [check, integration, examples, diagnose, dashboard]
     runs-on: ubuntu-latest
     timeout-minutes: 5

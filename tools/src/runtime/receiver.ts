@@ -1,10 +1,11 @@
-import { createServer } from 'node:http';
+import { createServer, type IncomingHttpHeaders } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { verify } from '@ross-hooks/signature';
 
 export interface Received {
   path: string;
   id: string;
+  headers: IncomingHttpHeaders;
   body: string;
   signatureOk: boolean;
   at: number;
@@ -34,6 +35,7 @@ export async function startReceiver(
     const entry = {
       path,
       id: String(req.headers['webhook-id'] ?? ''),
+      headers: req.headers,
       body,
       signatureOk,
       at: Date.now(),

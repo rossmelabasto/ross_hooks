@@ -9,6 +9,11 @@
     "@aws-sdk/client-sqs": "^3.1196.0",
     "@ross-hooks/core": "workspace:*",
     "@ross-hooks/functions": "workspace:*",
-    "@ross-hooks/signature": "workspace:*"
+    "@ross-hooks/signature": "workspace:*",
+    "ross-hooks": "workspace:*",
+    "ross-hooks-mcp": "workspace:*"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/client": "^2.6.0"
   }
 }
