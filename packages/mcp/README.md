@@ -20,12 +20,12 @@ The file has only the API key. Use a read-only one (`pnpm admin create-read-key 
 
 ## Tools
 
-| Tool | What it answers |
-| --- | --- |
-| `list_failed_deliveries` | What ran out of attempts, each with its diagnosis |
-| `get_event` | One event: data, deliveries, latest attempts, diagnoses |
-| `list_events`, `list_endpoints`, `get_stats` | What was published, who receives it, hourly numbers |
-| `replay_delivery`, `replay_failed` | Send one, or up to 100, again. Only with `--allow-replays` |
+| Tool                                         | What it answers                                            |
+| -------------------------------------------- | ---------------------------------------------------------- |
+| `list_failed_deliveries`                     | What ran out of attempts, each with its diagnosis          |
+| `get_event`                                  | One event: data, deliveries, latest attempts, diagnoses    |
+| `list_events`, `list_endpoints`, `get_stats` | What was published, who receives it, hourly numbers        |
+| `replay_delivery`, `replay_failed`           | Send one, or up to 100, again. Only with `--allow-replays` |
 
 ## What the assistant sees
 
