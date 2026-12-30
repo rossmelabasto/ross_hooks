@@ -14,6 +14,7 @@ const SECTIONS = [
   ['/events', 'Events'],
   ['/failed', 'Failed'],
   ['/endpoints', 'Endpoints'],
+  ['/jobs', 'Jobs'],
 ] as const;
 
 export function Wordmark() {
@@ -34,7 +35,7 @@ export function Header({ appName, theme }: { appName?: string; theme: Theme }) {
         </Link>
         <nav
           aria-label="Sections"
-          className="flex gap-5 max-sm:order-last max-sm:w-full max-sm:justify-between sm:gap-6"
+          className="flex gap-3 max-sm:order-last max-sm:w-full max-sm:justify-between sm:gap-6"
         >
           {SECTIONS.map(([href, label]) => {
             const current = href === '/' ? pathname === '/' : pathname.startsWith(href);

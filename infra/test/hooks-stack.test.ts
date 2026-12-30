@@ -393,6 +393,7 @@ describe('demo', () => {
     expect(lambda('Demo', withDemo).properties.Environment.Variables.DEMO_APP_ID).toBe('app_demo');
     const actions = Object.values(permissions('Demo', withDemo)).flat();
     expect(actions.filter((action) => !action.startsWith('logs:')).sort()).toEqual([
+      'dynamodb:GetItem',
       'dynamodb:PutItem',
       'dynamodb:Query',
       'dynamodb:UpdateItem',

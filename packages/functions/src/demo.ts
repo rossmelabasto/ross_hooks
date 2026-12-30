@@ -1,5 +1,6 @@
 import { randomInt } from 'node:crypto';
 import type { Store } from '@ross-hooks/core';
+import { receiveBeat } from './heartbeats.ts';
 
 const pick = <T>(options: readonly T[]): T => options[randomInt(options.length)]!;
 const id = (prefix: string) => `${prefix}-${randomInt(1000, 10_000)}`;
@@ -42,7 +43,14 @@ export async function createDemo(store: Store, dashboardUrl: string) {
   return { app, readOnlyKey };
 }
 
-/** One step of the demo: a new event, and the endpoints that failed too much turned back on. */
+/** Two jobs that report themselves: one always does, the other goes silent now and then. */
+async function runDemoJobs(store: Store, appId: string) {
+  const schedule = { everyMinutes: 20, graceMinutes: 10 };
+  await receiveBeat(store, appId, 'inventory-sync', schedule);
+  if (randomInt(3) > 0) await receiveBeat(store, appId, 'report-export', schedule);
+}
+
+/** One step of the demo: a new event, its jobs, and the endpoints that failed too much turned back on. */
 export async function runDemo(store: Store, appId: string, type: EventType = pick(MIX)) {
   for (const endpoint of await store.listEndpoints(appId)) {
     if (endpoint.status === 'disabled') {
@@ -50,4 +58,5 @@ export async function runDemo(store: Store, appId: string, type: EventType = pic
     }
   }
   await store.publish(appId, { type, data: EVENTS[type]() });
+  await runDemoJobs(store, appId);
 }

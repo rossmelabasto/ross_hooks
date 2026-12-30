@@ -5,6 +5,7 @@ export type {
   Delivery,
   DeliveryStatus,
   Diagnosis,
+  Heartbeat,
   StatsBucket,
 } from '@ross-hooks/core';
 

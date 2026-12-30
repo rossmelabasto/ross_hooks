@@ -5,6 +5,7 @@ import type {
   Delivery,
   Diagnosis,
   EventRow,
+  Heartbeat,
   Page,
   PublicEndpoint,
   PublicEvent,
@@ -119,11 +120,19 @@ export async function loadEndpoint(api: Api, id: string) {
   };
 }
 
+/** The silent ones first, then by when they are due. */
+export async function loadJobs(api: Api) {
+  const { items } = await api<{ items: Heartbeat[] }>('GET', '/v1/heartbeats');
+  const order = ({ status, dueAt }: Heartbeat) => (status === 'down' ? '0' : '1') + dueAt;
+  return { jobs: items.sort((a, b) => (order(a) < order(b) ? -1 : 1)) };
+}
+
 export type OverviewView = Awaited<ReturnType<typeof loadOverview>>;
 export type EventsView = Awaited<ReturnType<typeof loadEvents>>;
 export type EventView = Awaited<ReturnType<typeof loadEvent>>;
 export type FailedView = Awaited<ReturnType<typeof loadFailed>>;
 export type EndpointsView = Awaited<ReturnType<typeof loadEndpoints>>;
+export type JobsView = Awaited<ReturnType<typeof loadJobs>>;
 export type EndpointView = Awaited<ReturnType<typeof loadEndpoint>>;
 
 type Params = Record<string, string | string[] | undefined>;
@@ -153,5 +162,6 @@ export function resolveView(
     return (api) => loadFailed(api, endpointParam(params), cursorParam(params));
   }
   if (name === 'endpoints') return loadEndpoints;
+  if (name === 'jobs') return loadJobs;
   return undefined;
 }
