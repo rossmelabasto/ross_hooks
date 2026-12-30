@@ -1,3 +1,4 @@
+import { createHmac } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { generateSecret, type SignatureError, sign, verify } from '../src/index.ts';
 
@@ -51,5 +52,15 @@ describe('signature', () => {
     expect(
       reasonOf(() => verify(secret, { ...headers, 'webhook-timestamp': '1e9' }, body, { now })),
     ).toBe('bad_timestamp');
+  });
+
+  it.each(['', 'whsec_', 'whsec_%%'])('refuses the empty secret %j, even to sign', (empty) => {
+    const forged = {
+      'webhook-id': 'evt_1',
+      'webhook-timestamp': String(now),
+      'webhook-signature': `v1,${createHmac('sha256', '').update(`evt_1.${now}.${body}`).digest('base64')}`,
+    };
+    expect(() => verify(empty, forged, body, { now })).toThrow('the webhook secret is empty');
+    expect(() => sign([empty], 'evt_1', now, body)).toThrow('the webhook secret is empty');
   });
 });
