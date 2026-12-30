@@ -70,6 +70,16 @@ describe('dispatcher', () => {
     expect(store.createDelivery).toHaveBeenCalledTimes(30);
   });
 
+  it('marks each message with its app, so that a busy one does not delay the others', async () => {
+    const batch = stream(
+      { after: delivery('e1', { appId: 'busy' }) },
+      { after: delivery('e2', { appId: 'quiet' }) },
+    );
+    await createDispatcher(deps)(batch);
+    expect(sent.map(({ groupId }) => groupId)).toEqual(['busy', 'quiet']);
+    expect(sent.map(({ body }) => (body as { appId: string }).appId)).toEqual(['busy', 'quiet']);
+  });
+
   it('queues a delivery only when it was scheduled again', async () => {
     await createDispatcher(deps)(
       stream(
@@ -98,7 +108,9 @@ describe('dispatcher', () => {
         { before: dead, after: dead },
       ),
     );
-    expect(diagnosed).toEqual([{ body: { appId: 'app', eventId: 'e', endpointId: 'ep' } }]);
+    expect(diagnosed).toEqual([
+      { body: { appId: 'app', eventId: 'e', endpointId: 'ep' }, groupId: 'app' },
+    ]);
   });
 
   it('reports the first record that failed and counts only what came before it', async () => {

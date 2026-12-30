@@ -1,5 +1,5 @@
 import { CreateTableCommand, DeleteTableCommand, DynamoDBClient } from '@aws-sdk/client-dynamodb';
-import { DynamoDBDocumentClient } from '@aws-sdk/lib-dynamodb';
+import { DynamoDBDocumentClient, PutCommand } from '@aws-sdk/lib-dynamodb';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { type Attempt, type Delivery, Store, tableDefinition } from '../src/index.ts';
 
@@ -87,4 +87,29 @@ it('accepts an idempotency key again after a day', async () => {
   expect(await publish()).toEqual({ ...first, kind: 'duplicate' });
   now += 24 * 60 * 60 * 1000 + 1000;
   expect((await publish()).kind).toBe('created');
+});
+
+describe('list of apps', () => {
+  it('has new apps, and old ones once they are indexed', async () => {
+    const ids = async () => {
+      const found: string[] = [];
+      let cursor: string | undefined;
+      do {
+        const page = await store.listApps(1, cursor);
+        found.push(...page.items.map((app) => app.id));
+        cursor = page.cursor;
+      } while (cursor);
+      return found.sort();
+    };
+    const { app } = await store.createApp('second');
+    expect(await ids()).toEqual([appId, app.id].sort());
+
+    const old = { pk: 'APP#app_old', sk: 'META', kind: 'app', id: 'app_old', name: 'old' };
+    await DynamoDBDocumentClient.from(client).send(new PutCommand({ TableName, Item: old }));
+    expect(await ids()).not.toContain('app_old');
+    expect(await store.indexApp('app_old')).toBe(true);
+    expect(await ids()).toContain('app_old');
+    expect(await store.indexApp('app_missing')).toBe(false);
+    expect(await ids()).toHaveLength(3);
+  });
 });

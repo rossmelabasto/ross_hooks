@@ -25,13 +25,18 @@ client ──POST /v1/events──▶ api ──▶ DynamoDB ──stream──�
 3. **One sender at a time.** A worker claims a delivery with a lease and a random token. If it dies, the lease expires and another takes over; if it was only slow, its token no longer matches and its result is discarded.
 4. **Delivery is at least once.** A worker can die after the receiver answered and before saving it. Receivers must discard repeats using `webhook-id`, which never changes between retries.
 
+Two more things follow from the first rule:
+
+- **Recovery only needs the table.** Every hour `Reconcile` goes through the events of the last 24 hours of every app. It fans out the events that never were, and schedules again the deliveries that are an hour late or whose lease ended an hour ago. The new `seq` makes the lost message stale if it ever shows up. It waits an hour because restarting work that is only late would add messages to a queue that is already behind. Each run reads every one of those events, so its cost grows with traffic: with much more of it, an index of pending deliveries would be better.
+- **Fairness comes from the queue.** Messages carry the app as `MessageGroupId`. In a standard queue that does not order anything: SQS uses it to notice that one app has most of the messages in process and to hand out those of the others first. ElasticMQ accepts the field but does not do this, so the tests check that every message carries its app, not the effect.
+
 ## Table
 
 One table, `pk` + `sk`, two indexes with all attributes, a stream with new and old images, TTL on `expiresAt`.
 
 | Item (`kind`) | pk             | sk                  | Indexes                                                       |
 | ------------- | -------------- | ------------------- | ------------------------------------------------------------- |
-| `app`         | `APP#<app>`    | `META`              |                                                               |
+| `app`         | `APP#<app>`    | `META`              | gsi1: `APPS`                                                  |
 | `api_key`     | `KEY#<sha256>` | `META`              |                                                               |
 | `endpoint`    | `APP#<app>`    | `EP#<endpoint>`     |                                                               |
 | `idempotency` | `APP#<app>`    | `IDEM#<key>`        |                                                               |
