@@ -2,7 +2,7 @@ import { CreateTableCommand, DeleteTableCommand, DynamoDBClient } from '@aws-sdk
 import { DynamoDBDocumentClient } from '@aws-sdk/lib-dynamodb';
 import { Store, tableDefinition } from '@ross-hooks/core';
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest';
-import { checkHeartbeats, receiveBeat } from '../src/index.ts';
+import { checkHeartbeats, receiveBeat, runDemo } from '../src/index.ts';
 
 const TableName = `test-heartbeats-${crypto.randomUUID().slice(0, 8)}`;
 const MINUTE = 60_000;
@@ -92,4 +92,13 @@ it('goes through more late jobs than fit in a page', async () => {
   await Promise.all(Array.from({ length: 60 }, (_, i) => store.beat(appId, `job-${i}`, daily)));
   now += 1501 * MINUTE;
   expect(await checkHeartbeats(store)).toBe(60);
+});
+
+it('gives the demo a job that is always on time', async () => {
+  await runDemo(store, appId);
+  now += 20 * MINUTE;
+  await runDemo(store, appId);
+  now += 11 * MINUTE;
+  await checkHeartbeats(store);
+  expect(await store.getHeartbeat(appId, 'inventory-sync')).toMatchObject({ status: 'up' });
 });

@@ -273,7 +273,11 @@ export class HooksStack extends Stack {
         memorySize: 256,
         environment: { DEMO_APP_ID: props.demoAppId },
       });
-      allow(demo, ['dynamodb:Query', 'dynamodb:PutItem', 'dynamodb:UpdateItem'], table.tableArn);
+      allow(
+        demo,
+        ['dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:PutItem', 'dynamodb:UpdateItem'],
+        table.tableArn,
+      );
       new Rule(this, 'DemoSchedule', {
         schedule: Schedule.rate(Duration.minutes(20)),
         targets: [new LambdaTarget(demo, { retryAttempts: 0 })],

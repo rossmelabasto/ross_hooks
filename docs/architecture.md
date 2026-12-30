@@ -34,6 +34,8 @@ Two more things follow from the first rule:
 
 A beat saves when the next one is due. Every 5 minutes `Heartbeats` asks an index, sorted by due time, for the ones that are late, so it reads nothing while all is well. It publishes `heartbeat.missed` as any other event and then takes the job out of the index. The event goes first, with an idempotency key made of the name and the due time: dying in between repeats the call and never loses the warning.
 
+The dashboard lists them in **Jobs**. The public demo has two: one is always on time and the other skips a run now and then.
+
 If AWS itself is down nobody checks. To watch the machine and not its jobs, use a service that runs somewhere else.
 
 ## Table

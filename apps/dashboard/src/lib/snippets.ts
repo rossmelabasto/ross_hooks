@@ -47,3 +47,11 @@ export const sendEventSnippet = (apiUrl: string) => `curl -X POST ${apiUrl}/v1/e
   -H "Idempotency-Key: invoice-1042-paid" \\
   -d '{"type":"invoice.paid","data":{"invoiceId":"INV-1042","total":120}}'
 `;
+
+export const beatSnippet = (
+  apiUrl: string,
+) => `curl -X POST ${apiUrl}/v1/heartbeats/nightly-backup \\
+  -H "Authorization: Bearer $ROSS_HOOKS_KEY" \\
+  -H "Content-Type: application/json" \\
+  -d '{"everyMinutes":1440,"graceMinutes":60}'
+`;

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { type Api, ApiError, createApi } from '@/lib/api';
-import { eventRows, loadFailed, resolveView } from '@/lib/views';
+import { eventRows, loadFailed, loadJobs, resolveView } from '@/lib/views';
 
 const ulid = (n: number) => `01MAKWBVD7DS1GFT9NBS3ZB${String(n).padStart(3, '0')}`;
 const EVENT = `evt_${ulid(1)}`;
@@ -29,6 +29,7 @@ describe('the view allowlist', () => {
     [['events', ENDPOINT]],
     [['endpoints', ENDPOINT, 'secret']],
     [['deliveries', 'dead', 'replay']],
+    [['jobs', 'nightly-backup']],
     [[]],
   ])('refuses %j', (path) => {
     expect(resolveView(path, {})).toBeUndefined();
@@ -42,6 +43,7 @@ describe('the view allowlist', () => {
       ['failed'],
       ['endpoints'],
       ['endpoints', ENDPOINT],
+      ['jobs'],
     ]) {
       const { api, calls } = recorder();
       await resolveView(path, {})!(api);
@@ -151,4 +153,14 @@ describe('a busy API', () => {
     await expect(call(change, 'POST')).rejects.toMatchObject({ status: 503 });
     expect([reads, change].map((r) => r.mock.calls.length)).toEqual([3, 1]);
   });
+});
+
+it('puts the silent jobs first, then the ones that are due sooner', async () => {
+  const items = [
+    { name: 'tomorrow', status: 'up', dueAt: '2026-12-31T00:00:00Z' },
+    { name: 'soon', status: 'up', dueAt: '2026-12-30T00:00:00Z' },
+    { name: 'silent', status: 'down', dueAt: '2026-12-29T00:00:00Z' },
+  ];
+  const { jobs } = await loadJobs(recorder(() => ({ items })).api);
+  expect(jobs.map((job) => job.name)).toEqual(['silent', 'soon', 'tomorrow']);
 });
