@@ -1,0 +1,47 @@
+{
+  "name": "ross-hooks-mcp",
+  "version": "0.1.0",
+  "description": "MCP server that lets an assistant see which webhooks failed, why, and, if you allow it, send them again.",
+  "type": "module",
+  "license": "MIT",
+  "author": "Rossmel Abasto (https://portfolio.rossmel.com)",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/rossmelabasto/ross_hooks.git",
+    "directory": "packages/mcp"
+  },
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "webhooks"
+  ],
+  "engines": {
+    "node": ">=22.18"
+  },
+  "exports": {
+    "./server": "./src/server.ts"
+  },
+  "bin": {
+    "ross-hooks-mcp": "dist/cli.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "publishConfig": {
+    "exports": {
+      "./server": "./dist/server.js"
+    }
+  },
+  "scripts": {
+    "build": "pnpm --filter ross-hooks run build && rm -rf dist && tsc -p tsconfig.build.json",
+    "prepack": "pnpm run build"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/server": "^2.6.0",
+    "ross-hooks": "workspace:^",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/client": "^2.6.0"
+  }
+}
