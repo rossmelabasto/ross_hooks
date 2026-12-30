@@ -251,6 +251,22 @@ export class HooksStack extends Stack {
       targets: [new LambdaTarget(reconcile)],
     });
 
+    const heartbeats = nodeFunction('Heartbeats', {
+      timeout: Duration.seconds(30),
+      memorySize: 256,
+      onFailure: new SqsDestination(streamFailures),
+    });
+    allow(heartbeats, ['dynamodb:Query'], indexes);
+    allow(
+      heartbeats,
+      ['dynamodb:GetItem', 'dynamodb:PutItem', 'dynamodb:UpdateItem'],
+      table.tableArn,
+    );
+    new Rule(this, 'HeartbeatsSchedule', {
+      schedule: Schedule.rate(Duration.minutes(5)),
+      targets: [new LambdaTarget(heartbeats)],
+    });
+
     if (props.demoAppId) {
       const demo = nodeFunction('Demo', {
         timeout: Duration.seconds(30),

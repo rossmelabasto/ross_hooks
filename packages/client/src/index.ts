@@ -5,6 +5,7 @@ import type {
   Delivery,
   Diagnosis,
   Endpoint,
+  Heartbeat,
   HookEvent,
   KeyAccess,
   StatsBucket,
@@ -12,7 +13,7 @@ import type {
 
 // Relative, not from the workspace: this way the build copies them and the package needs nothing else.
 export { SignatureError, verify as verifyWebhook } from '../../signature/src/index.ts';
-export type { App, Attempt, Delivery, Diagnosis, KeyAccess, StatsBucket };
+export type { App, Attempt, Delivery, Diagnosis, Heartbeat, KeyAccess, StatsBucket };
 
 export type PublicEndpoint = Omit<Endpoint, 'secrets'>;
 export type PublishedEvent = Omit<HookEvent, 'payload'> & { data: unknown };
@@ -133,6 +134,23 @@ export class RossHooks {
   /** One bucket per UTC hour, for the last 1 to 168 hours. */
   async stats(hours = 24): Promise<StatsBucket[]> {
     return (await this.#get<{ buckets: StatsBucket[] }>('/v1/stats', { hours })).buckets;
+  }
+
+  /**
+   * Says that a job is alive. If the next beat is late, ross_hooks publishes `heartbeat.missed`,
+   * and `heartbeat.recovered` when it comes back. The first call creates it.
+   */
+  async beat(
+    name: string,
+    schedule: { everyMinutes: number; graceMinutes?: number },
+  ): Promise<Heartbeat> {
+    const path = `/v1/heartbeats/${encodeURIComponent(name)}`;
+    const call = { body: schedule, repeatable: true };
+    return (await this.#call<{ heartbeat: Heartbeat }>('POST', path, call)).heartbeat;
+  }
+
+  async listHeartbeats(): Promise<Heartbeat[]> {
+    return (await this.#get<{ items: Heartbeat[] }>('/v1/heartbeats')).items;
   }
 
   /** Sends a finished delivery again. */

@@ -50,6 +50,7 @@ flowchart LR
 - **Repeats are harmless.** Streams and queues can deliver twice, so every step is conditional. Workers take a lease with a token before sending, and a worker that lost its lease cannot save its result.
 - **Retries back off** from 5 seconds to 6 hours, with jitter, and respect `Retry-After`. Eight attempts take about nine hours.
 - **A busy app does not hold back the others.** Every message carries its app, and SQS [fair queues](https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-fair-queues.html) let the quiet ones through first.
+- **Silence is also an event.** A job says `beat` each time it runs. If the next one is late, ross_hooks publishes `heartbeat.missed`: the failure that no failed job can report.
 - **Lost work is found and restarted.** Every hour a function compares the table with what should have been sent, so nobody has to notice a stuck delivery.
 - **Signatures follow [Standard Webhooks](https://www.standardwebhooks.com).** Secrets rotate with a 24 hour overlap.
 - **Private addresses are blocked** when a URL is saved and again on the address actually used, which stops DNS rebinding.
@@ -63,6 +64,7 @@ Delivery is **at least once**: a worker can die after the receiver answered and 
 - [`packages/client`](packages/client) publishes from Node in two lines, with safe retries, and checks signatures on the other side.
 - [`packages/mcp`](packages/mcp) lets Claude answer "what failed today, and why?" and, if you allow it, send it again.
 - [`actions/publish`](actions/publish/action.yml) publishes an event from any GitHub workflow.
+- [`examples/systemd`](examples/systemd) reports the jobs of a Linux server: the ones that fail and the ones that never ran.
 - [`examples/telegram-worker`](examples/telegram-worker) receives webhooks, checks the signature and sends a Telegram message.
 - [`examples/payments-ledger`](examples/payments-ledger) books payments from webhooks in a double-entry ledger that stays correct with repeated, late and out-of-order events.
 - [`examples/kafka`](examples/kafka) copies every event to a Kafka topic, for consumers that need the whole history. [Kafka vs SQS](docs/kafka-vs-sqs.md) explains, with measurements, why deliveries stay on SQS.

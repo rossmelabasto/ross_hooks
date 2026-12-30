@@ -369,9 +369,21 @@ describe('reconcile', () => {
   });
 });
 
+describe('heartbeats', () => {
+  it('are checked every five minutes, by a function that can only touch the table', () => {
+    template.hasResourceProperties('AWS::Events::Rule', { ScheduleExpression: 'rate(5 minutes)' });
+    expect(permissions('Heartbeats')).toEqual({
+      'Table.Arn': ['dynamodb:GetItem', 'dynamodb:PutItem', 'dynamodb:UpdateItem'],
+      'Table.Arn,/index/*': ['dynamodb:Query'],
+      'StreamFailures.Arn': ['sqs:GetQueueAttributes', 'sqs:GetQueueUrl', 'sqs:SendMessage'],
+    });
+  });
+});
+
 describe('demo', () => {
   it('is not created unless an app is given', () => {
-    expect(Object.keys(template.findResources('AWS::Events::Rule'))).toEqual([
+    expect(Object.keys(template.findResources('AWS::Events::Rule')).sort()).toEqual([
+      expect.stringMatching(/^HeartbeatsSchedule/),
       expect.stringMatching(/^ReconcileSchedule/),
     ]);
   });
