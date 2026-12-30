@@ -24,6 +24,9 @@ export function generateSecret(): string {
 
 function hmac(secret: string, id: string, timestamp: number, body: string): Buffer {
   const key = Buffer.from(secret.replace(SECRET_PREFIX, ''), 'base64');
+  // Anybody can sign with an empty key. It is a mistake of whoever set up the receiver and not of
+  // the sender, so it is not a SignatureError.
+  if (key.length === 0) throw new Error('the webhook secret is empty');
   return createHmac('sha256', key).update(`${id}.${timestamp}.${body}`).digest();
 }
 

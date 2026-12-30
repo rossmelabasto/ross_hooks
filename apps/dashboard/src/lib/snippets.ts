@@ -8,6 +8,7 @@ export function verifyWebhook(secret, headers, rawBody) {
   if (!id || !(age <= 300)) return false;
 
   const key = Buffer.from(secret.replace('whsec_', ''), 'base64');
+  if (key.length === 0) throw new Error('The webhook secret is empty');
   const expected = createHmac('sha256', key)
     .update(\`\${id}.\${timestamp}.\${rawBody}\`)
     .digest();
@@ -33,6 +34,8 @@ def verify_webhook(secret: str, headers, raw_body: bytes) -> bool:
         return False
 
     key = base64.b64decode(secret.removeprefix("whsec_"))
+    if not key:
+        raise ValueError("The webhook secret is empty")
     signed = f"{msg_id}.{timestamp}.".encode() + raw_body
     digest = hmac.new(key, signed, hashlib.sha256).digest()
     expected = "v1," + base64.b64encode(digest).decode()
