@@ -136,6 +136,12 @@ importers:
         specifier: ^0.28.2
         version: 0.28.2
 
+  packages/client:
+    devDependencies:
+      '@ross-hooks/signature':
+        specifier: workspace:*
+        version: link:../signature
+
   packages/core:
     dependencies:
       '@aws-sdk/client-dynamodb':
@@ -203,6 +209,9 @@ importers:
       '@ross-hooks/signature':
         specifier: workspace:*
         version: link:../packages/signature
+      ross-hooks:
+        specifier: workspace:*
+        version: link:../packages/client
 
 packages:
 

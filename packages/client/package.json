@@ -1,0 +1,42 @@
+{
+  "name": "ross-hooks",
+  "version": "0.1.0",
+  "description": "Publish events to ross_hooks and check the webhooks it sends. No dependencies.",
+  "type": "module",
+  "license": "MIT",
+  "author": "Rossmel Abasto (https://portfolio.rossmel.com)",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/rossmelabasto/ross_hooks.git",
+    "directory": "packages/client"
+  },
+  "keywords": [
+    "webhooks",
+    "events",
+    "standard-webhooks"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "publishConfig": {
+    "exports": {
+      ".": {
+        "types": "./dist/client/src/index.d.ts",
+        "default": "./dist/client/src/index.js"
+      }
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "prepack": "pnpm run build"
+  },
+  "devDependencies": {
+    "@ross-hooks/signature": "workspace:*"
+  }
+}
