@@ -21,6 +21,7 @@ import {
   type Delivery,
   type Diagnosis,
   type Endpoint,
+  type Heartbeat,
   type HookEvent,
   type KeyAccess,
   LATENCY_BUCKETS_MS,
@@ -644,6 +645,101 @@ export class Store {
   async listDead(appId: string, limit: number, cursor?: string): Promise<Page<Delivery>> {
     const page = await this.page<Delivery>('gsi2', keys.deadByApp(appId), limit, cursor);
     return { ...page, items: page.items.map(publicDelivery) };
+  }
+
+  // Heartbeats
+
+  async beat(
+    appId: string,
+    name: string,
+    { everyMinutes, graceMinutes }: Pick<Heartbeat, 'everyMinutes' | 'graceMinutes'>,
+  ): Promise<Heartbeat> {
+    const nowMs = this.now();
+    const at = iso(nowMs);
+    const dueAt = iso(nowMs + (everyMinutes + graceMinutes) * 60_000);
+    const { Attributes } = await this.db.send(
+      new UpdateCommand({
+        TableName: this.table,
+        Key: keys.heartbeat(appId, name),
+        UpdateExpression:
+          'SET kind = :kind, appId = :app, #name = :name, everyMinutes = :every, ' +
+          'graceMinutes = :grace, #status = :up, lastBeatAt = :at, dueAt = :due, ' +
+          'createdAt = if_not_exists(createdAt, :at), gsi1pk = :index, gsi1sk = :due',
+        ExpressionAttributeNames: { '#name': 'name', '#status': 'status' },
+        ExpressionAttributeValues: {
+          ':kind': 'heartbeat',
+          ':app': appId,
+          ':name': name,
+          ':every': everyMinutes,
+          ':grace': graceMinutes,
+          ':up': 'up',
+          ':at': at,
+          ':due': dueAt,
+          ':index': keys.heartbeatsUp,
+        },
+        ReturnValues: 'ALL_NEW',
+      }),
+    );
+    return strip<Heartbeat>(Attributes!);
+  }
+
+  getHeartbeat(appId: string, name: string): Promise<Heartbeat | undefined> {
+    return this.get<Heartbeat>(keys.heartbeat(appId, name));
+  }
+
+  async listHeartbeats(appId: string): Promise<Heartbeat[]> {
+    const { pk, sk } = keys.heartbeat(appId, '');
+    const { Items = [] } = await this.db.send(
+      new QueryCommand({
+        TableName: this.table,
+        KeyConditionExpression: 'pk = :pk AND begins_with(sk, :sk)',
+        ExpressionAttributeValues: { ':pk': pk, ':sk': sk },
+        ConsistentRead: true,
+      }),
+    );
+    return Items.map((item) => strip<Heartbeat>(item));
+  }
+
+  async deleteHeartbeat(appId: string, name: string): Promise<boolean> {
+    const { Attributes } = await this.db.send(
+      new DeleteCommand({
+        TableName: this.table,
+        Key: keys.heartbeat(appId, name),
+        ReturnValues: 'ALL_OLD',
+      }),
+    );
+    return Attributes !== undefined;
+  }
+
+  /** The most overdue first. */
+  async lateHeartbeats(limit: number): Promise<Heartbeat[]> {
+    const { Items = [] } = await this.db.send(
+      new QueryCommand({
+        TableName: this.table,
+        IndexName: 'gsi1',
+        KeyConditionExpression: 'gsi1pk = :index AND gsi1sk <= :now',
+        ExpressionAttributeValues: { ':index': keys.heartbeatsUp, ':now': iso(this.now()) },
+        Limit: limit,
+      }),
+    );
+    return Items.map((item) => strip<Heartbeat>(item));
+  }
+
+  /** Does nothing if it gave a beat in the meantime. */
+  async markDown(heartbeat: Heartbeat): Promise<boolean> {
+    const updated = await this.conditional(() =>
+      this.db.send(
+        new UpdateCommand({
+          TableName: this.table,
+          Key: keys.heartbeat(heartbeat.appId, heartbeat.name),
+          UpdateExpression: 'SET #status = :down REMOVE gsi1pk, gsi1sk',
+          ConditionExpression: 'dueAt = :due',
+          ExpressionAttributeNames: { '#status': 'status' },
+          ExpressionAttributeValues: { ':down': 'down', ':due': heartbeat.dueAt },
+        }),
+      ),
+    );
+    return updated !== undefined;
   }
 
   // Stats

@@ -11,6 +11,7 @@ import { generateSecret } from '@ross-hooks/signature';
 import type { APIGatewayProxyEventV2, APIGatewayProxyStructuredResultV2 } from 'aws-lambda';
 import { z } from 'zod';
 import type { Deps } from './env.ts';
+import { receiveBeat } from './heartbeats.ts';
 import { log } from './log.ts';
 
 // DynamoDB items stop at 400 KB; this leaves room for the rest of the item.
@@ -19,6 +20,7 @@ const SECRET_OVERLAP_MS = 24 * 60 * 60 * 1000;
 const MAX_ENDPOINTS = 50;
 const MAX_BULK_REPLAY = 100;
 const MAX_SECRETS = 5;
+const MAX_HEARTBEATS = 50;
 
 class HttpError extends Error {
   readonly status: number;
@@ -57,6 +59,11 @@ const endpointPatch = z
     status: z.enum(['active', 'paused']),
   })
   .partial();
+const beatBody = z.strictObject({
+  everyMinutes: z.number().int().min(5).max(43_200),
+  // How late it can be. The check runs every 5 minutes, so less would not make it faster.
+  graceMinutes: z.number().int().min(0).max(1440).default(10),
+});
 const bulkReplayBody = z.strictObject({ endpointId: z.string().max(64).optional() });
 const pageQuery = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(25),
@@ -252,6 +259,27 @@ export function createApi(deps: Deps) {
       return { status: 202, body: { id: result.kind === 'conflict' ? '' : result.event.id } };
     },
 
+    'GET /v1/heartbeats': async ({ app }) => ({
+      status: 200,
+      body: { items: await store.listHeartbeats(app.id) },
+    }),
+    'POST /v1/heartbeats/:name': async ({ app, params, body }) => {
+      const schedule = parse(beatBody, body());
+      const name = params.name!;
+      const known = await store.listHeartbeats(app.id);
+      if (known.length >= MAX_HEARTBEATS && !known.some((item) => item.name === name)) {
+        throw new HttpError(409, 'too_many_heartbeats', `an app can have ${MAX_HEARTBEATS}`);
+      }
+      return {
+        status: 200,
+        body: { heartbeat: await receiveBeat(store, app.id, name, schedule) },
+      };
+    },
+    'DELETE /v1/heartbeats/:name': async ({ app, params }) => {
+      if (!(await store.deleteHeartbeat(app.id, params.name!))) throw notFound('heartbeat');
+      return { status: 204 };
+    },
+
     'GET /v1/stats': async ({ app, query }) => {
       const { hours } = parse(statsQuery, query);
       return { status: 200, body: { buckets: await store.stats(app.id, hours) } };
@@ -273,7 +301,7 @@ export function createApi(deps: Deps) {
       const fits = route.segments.every((segment, i) => {
         if (!segment.startsWith(':')) return segment === parts[i];
         params[segment.slice(1)] = parts[i]!;
-        return /^[A-Za-z0-9_]{1,64}$/.test(parts[i]!);
+        return /^[A-Za-z0-9_-]{1,64}$/.test(parts[i]!);
       });
       if (!fits) continue;
       if (route.method === method) return { ...route, params };

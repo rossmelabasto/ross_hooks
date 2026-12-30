@@ -1,0 +1,6 @@
+[Unit]
+Description=Tell ross_hooks that %i failed
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/ross-hooks-report failed %i

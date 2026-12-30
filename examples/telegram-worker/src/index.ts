@@ -14,6 +14,10 @@ interface Event {
 const TITLES: Record<string, string> = {
   'deploy.failed': 'Falló un despliegue',
   'ci.failed': 'Fallaron las pruebas',
+  'release.failed': 'Falló un lanzamiento',
+  'job.failed': 'Falló una tarea',
+  'heartbeat.missed': 'No dio señales',
+  'heartbeat.recovered': 'Volvió a dar señales',
   'webhook.test': 'Prueba de ross_hooks',
 };
 

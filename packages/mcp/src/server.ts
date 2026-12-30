@@ -164,6 +164,27 @@ export function createServer(hooks: RossHooks, options: { allowReplays: boolean 
   );
 
   server.registerTool(
+    'list_heartbeats',
+    {
+      title: 'List scheduled jobs',
+      description:
+        'Jobs that report when they run, such as backups: when each one was last seen, when it is due, and whether it is up or down. Use it for questions such as did the backup run.',
+      inputSchema: z.object({}),
+      annotations: readOnly,
+    },
+    () =>
+      answer(async () => ({
+        heartbeats: (await hooks.listHeartbeats()).map((heartbeat) => ({
+          name: clean(heartbeat.name),
+          status: heartbeat.status,
+          last_seen_at: heartbeat.lastBeatAt,
+          due_at: heartbeat.dueAt,
+          every_minutes: heartbeat.everyMinutes,
+        })),
+      })),
+  );
+
+  server.registerTool(
     'get_stats',
     {
       title: 'Get statistics',

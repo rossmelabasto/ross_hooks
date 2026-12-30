@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# Reports a job to ross_hooks. The systemd units next to this file call it.
+#
+#   ross-hooks-report ok <job>       the job ran: a beat, if the job has a schedule
+#   ross-hooks-report failed <job>   the job failed: publishes job.failed
+#
+# Reads $ROSS_HOOKS_DIR, by default ~/.config/ross-hooks:
+#   url    address of the API
+#   key    API key with full access (chmod 600)
+#   jobs   one job per line: <job> <every, in minutes> <grace, in minutes>
+# If ross_hooks does not answer, it runs $ROSS_HOOKS_FALLBACK with the message.
+set -uo pipefail
+
+dir=${ROSS_HOOKS_DIR:-$HOME/.config/ross-hooks}
+result=${1:-} job=${2:-}
+[[ $result =~ ^(ok|failed)$ && $job =~ ^[A-Za-z0-9_-]{1,64}$ ]] ||
+  { echo "usage: ross-hooks-report ok|failed <job>" >&2; exit 2; }
+url=$(<"$dir/url") && key=$(<"$dir/key") || exit 1
+
+# The key goes through stdin, away from the process list.
+post() {
+  printf 'header = "authorization: Bearer %s"\n' "$key" |
+    curl --config - --silent --show-error --fail-with-body --output /dev/null \
+      --retry 4 --retry-all-errors --max-time 15 --header 'content-type: application/json' "$@"
+}
+
+if [[ $result == ok ]]; then
+  read -r _ every grace < <(grep -E "^${job}[[:space:]]" "$dir/jobs" 2>/dev/null) || exit 0
+  post --data "{\"everyMinutes\":$every,\"graceMinutes\":$grace}" "$url/v1/heartbeats/$job"
+  exit
+fi
+
+# One event per job and day: a job that fails every minute is one problem, not 1440 messages.
+day=$(date +%F)
+host=$(uname -n)
+post --header "idempotency-key: job-failed-$host-$job-$day" \
+  --data "{\"type\":\"job.failed\",\"data\":{\"project\":\"$job\",\"message\":\"$host, $day\"}}" \
+  "$url/v1/events" && exit
+[[ -n ${ROSS_HOOKS_FALLBACK:-} ]] && "$ROSS_HOOKS_FALLBACK" "$job failed on $host, and ross_hooks does not answer"
+exit 1

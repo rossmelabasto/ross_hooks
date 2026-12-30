@@ -30,6 +30,12 @@ Two more things follow from the first rule:
 - **Recovery only needs the table.** Every hour `Reconcile` goes through the events of the last 24 hours of every app. It fans out the events that never were, and schedules again the deliveries that are an hour late or whose lease ended an hour ago. The new `seq` makes the lost message stale if it ever shows up. It waits an hour because restarting work that is only late would add messages to a queue that is already behind. Each run reads every one of those events, so its cost grows with traffic: with much more of it, an index of pending deliveries would be better.
 - **Fairness comes from the queue.** Messages carry the app as `MessageGroupId`. In a standard queue that does not order anything: SQS uses it to notice that one app has most of the messages in process and to hand out those of the others first. ElasticMQ accepts the field but does not do this, so the tests check that every message carries its app, not the effect.
 
+## Heartbeats
+
+A beat saves when the next one is due. Every 5 minutes `Heartbeats` asks an index, sorted by due time, for the ones that are late, so it reads nothing while all is well. It publishes `heartbeat.missed` as any other event and then takes the job out of the index. The event goes first, with an idempotency key made of the name and the due time: dying in between repeats the call and never loses the warning.
+
+If AWS itself is down nobody checks. To watch the machine and not its jobs, use a service that runs somewhere else.
+
 ## Table
 
 One table, `pk` + `sk`, two indexes with all attributes, a stream with new and old images, TTL on `expiresAt`.
@@ -43,6 +49,7 @@ One table, `pk` + `sk`, two indexes with all attributes, a stream with new and o
 | `stats`       | `APP#<app>`    | `STAT#<utc hour>`   |                                                               |
 | `event`       | `EV#<event>`   | `META`              | gsi1: `APP#<app>#EV` / event id                               |
 | `delivery`    | `EV#<event>`   | `DL#<endpoint>`     | gsi2, only when dead: `APP#<app>#DEAD` / `<event>#<endpoint>` |
+| `heartbeat`   | `APP#<app>`    | `HB#<name>`         | gsi1, only when up: `HEARTBEATS` / due time                   |
 | `attempt`     | `EV#<event>`   | `AT#<endpoint>#<n>` |                                                               |
 | `diagnosis`   | `EV#<event>`   | `DX#<endpoint>`     |                                                               |
 
@@ -68,4 +75,7 @@ The types live in `packages/core/src/types.ts` and the keys in `packages/core/sr
 | `GET /v1/endpoints/:id/secret`                                        | `{ secret }`                                                                                                   |
 | `POST /v1/endpoints/:id/rotate-secret`                                | `{ secret, previousExpiresAt }`; the old one keeps signing for 24 hours                                        |
 | `POST /v1/endpoints/:id/test`                                         | 202 `{ id }`                                                                                                   |
+| `POST /v1/heartbeats/:name` `{ everyMinutes, graceMinutes? }`         | `{ heartbeat }`. Creates it, or gives one more beat                                                            |
+| `GET /v1/heartbeats`                                                  | `{ items }`                                                                                                    |
+| `DELETE /v1/heartbeats/:name`                                         | 204                                                                                                            |
 | `GET /v1/stats?hours` (1 to 168)                                      | `{ buckets }`, one per UTC hour, empty hours included                                                          |

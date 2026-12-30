@@ -43,6 +43,9 @@ export const keys = {
     pk: `EV#${eventId}`,
     sk: `DX#${endpointId}`,
   }),
+  heartbeat: (appId: string, name: string) => ({ pk: `APP#${appId}`, sk: `HB#${name}` }),
+  // Only the ones that are up carry it, sorted by due time: checking reads only what is late.
+  heartbeatsUp: 'HEARTBEATS',
   // Only apps carry it: listing them never reads anything else.
   apps: 'APPS',
   eventsByApp: (appId: string) => `APP#${appId}#EV`,

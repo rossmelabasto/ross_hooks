@@ -68,3 +68,15 @@ it('lets an assistant find a failure and send it again', async () => {
   });
   expect((await call('list_failed_deliveries')).deliveries).toEqual([]);
 });
+
+it('creates, lists and deletes heartbeats', async () => {
+  system = await startHarness();
+  const hooks = new RossHooks(system);
+  await expect(hooks.beat('backup', { everyMinutes: 1 })).rejects.toMatchObject({ status: 422 });
+  await hooks.beat('nightly-backup', { everyMinutes: 1440 });
+  expect(await hooks.listHeartbeats()).toEqual([
+    expect.objectContaining({ name: 'nightly-backup', status: 'up', graceMinutes: 10 }),
+  ]);
+  expect((await system.call('DELETE', '/v1/heartbeats/nightly-backup')).status).toBe(204);
+  expect((await system.call('DELETE', '/v1/heartbeats/nightly-backup')).status).toBe(404);
+});
