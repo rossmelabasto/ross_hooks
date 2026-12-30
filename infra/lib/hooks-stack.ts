@@ -17,6 +17,7 @@ import {
   Runtime,
   StartingPosition,
 } from 'aws-cdk-lib/aws-lambda';
+import { SqsDestination } from 'aws-cdk-lib/aws-lambda-destinations';
 import { DynamoEventSource, SqsDlq, SqsEventSource } from 'aws-cdk-lib/aws-lambda-event-sources';
 import { NodejsFunction, OutputFormat } from 'aws-cdk-lib/aws-lambda-nodejs';
 import { LogGroup, RetentionDays } from 'aws-cdk-lib/aws-logs';
@@ -89,6 +90,7 @@ export class HooksStack extends Stack {
         memorySize: number;
         environment?: Record<string, string>;
         recursiveLoop?: RecursiveLoop;
+        onFailure?: SqsDestination;
       },
     ) =>
       new NodejsFunction(this, name, {
@@ -235,6 +237,19 @@ export class HooksStack extends Stack {
         reportBatchItemFailures: true,
       }),
     );
+
+    const reconcile = nodeFunction('Reconcile', {
+      timeout: Duration.minutes(5),
+      memorySize: 256,
+      // Two more tries, then the failure waits in a queue that already has an alarm.
+      onFailure: new SqsDestination(streamFailures),
+    });
+    allow(reconcile, ['dynamodb:Query'], indexes);
+    allow(reconcile, ['dynamodb:Query', 'dynamodb:PutItem', 'dynamodb:UpdateItem'], table.tableArn);
+    new Rule(this, 'ReconcileSchedule', {
+      schedule: Schedule.rate(Duration.hours(1)),
+      targets: [new LambdaTarget(reconcile)],
+    });
 
     if (props.demoAppId) {
       const demo = nodeFunction('Demo', {

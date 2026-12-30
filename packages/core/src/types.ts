@@ -121,6 +121,8 @@ export interface StatsBucket {
 export const LATENCY_BUCKETS_MS = [25, 50, 100, 250, 500, 1000, 2500, 5000, 10000] as const;
 
 export interface DeliveryMessage {
+  /** Missing in messages queued before fair queues. */
+  appId?: string;
   eventId: string;
   endpointId: string;
   seq: number;

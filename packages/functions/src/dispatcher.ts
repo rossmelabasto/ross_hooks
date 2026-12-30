@@ -80,13 +80,13 @@ export function createDispatcher(deps: Deps) {
       const ref = { eventId: now.eventId, endpointId: now.endpointId };
       if (now.status === 'scheduled' && now.seq !== was?.seq) {
         const notBefore = Date.parse(now.nextAttemptAt);
-        const body: DeliveryMessage = { ...ref, seq: now.seq, notBefore };
+        const body: DeliveryMessage = { appId: now.appId, ...ref, seq: now.seq, notBefore };
         const delaySeconds = delaySecondsUntil(notBefore, deps.now());
-        toDeliver.push({ index, message: { body, delaySeconds } });
+        toDeliver.push({ index, message: { body, delaySeconds, groupId: now.appId } });
       }
       if (now.status === 'dead' && was?.status !== 'dead') {
         const body: DiagnoseMessage = { appId: now.appId, ...ref };
-        toDiagnose.push({ index, message: { body } });
+        toDiagnose.push({ index, message: { body, groupId: now.appId } });
       }
     });
 

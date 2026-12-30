@@ -52,7 +52,7 @@ export function createDeliverer(deps: Deps) {
   async function handle(message: DeliveryMessage): Promise<void> {
     if (message.notBefore - deps.now() > EARLY_TOLERANCE_MS) {
       const delaySeconds = delaySecondsUntil(message.notBefore, deps.now());
-      await deliveries.send([{ body: message, delaySeconds }]);
+      await deliveries.send([{ body: message, delaySeconds, groupId: message.appId }]);
       return;
     }
 

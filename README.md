@@ -49,6 +49,8 @@ flowchart LR
 - **An accepted event is not lost.** The API writes only to the table, and the table's stream fills the queue. There is no moment where an event is saved but its message is not (transactional outbox).
 - **Repeats are harmless.** Streams and queues can deliver twice, so every step is conditional. Workers take a lease with a token before sending, and a worker that lost its lease cannot save its result.
 - **Retries back off** from 5 seconds to 6 hours, with jitter, and respect `Retry-After`. Eight attempts take about nine hours.
+- **A busy app does not hold back the others.** Every message carries its app, and SQS [fair queues](https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-fair-queues.html) let the quiet ones through first.
+- **Lost work is found and restarted.** Every hour a function compares the table with what should have been sent, so nobody has to notice a stuck delivery.
 - **Signatures follow [Standard Webhooks](https://www.standardwebhooks.com).** Secrets rotate with a 24 hour overlap.
 - **Private addresses are blocked** when a URL is saved and again on the address actually used, which stops DNS rebinding.
 
@@ -84,8 +86,8 @@ On AWS, in `us-east-2`, a burst of 40 events published from a laptop took 617 ms
 
 ## Known limits
 
-- All apps share one queue, so a very busy one can delay the others.
-- Deliveries stuck after a long outage are restarted with `pnpm admin reconcile`, by hand.
+- The hourly check restarts lost work of the last 24 hours. After an outage longer than that, older events have to be published again.
+- Fairness between apps depends on SQS and does not limit anyone: an app has no quota of its own.
 - A new AWS account runs 10 functions at the same time. In a busy moment the API can answer 503: publish with an `idempotency-key` and retry.
 - Hourly statistics are approximate. The attempts are exact.
 - There is no sign-up: apps are created with `pnpm admin create-app`. Read-only keys, for a public demo for instance, come from `pnpm admin create-read-key`.

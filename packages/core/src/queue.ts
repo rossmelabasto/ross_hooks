@@ -8,6 +8,8 @@ export const delaySecondsUntil = (notBefore: number, now = Date.now()): number =
 export interface Outgoing {
   body: unknown;
   delaySeconds?: number;
+  /** The app the message belongs to. SQS uses it to keep a busy app from delaying the others. */
+  groupId?: string;
 }
 
 export interface Queue {
@@ -32,6 +34,7 @@ export class SqsQueue implements Queue {
             Id: String(index),
             MessageBody: JSON.stringify(message.body),
             DelaySeconds: message.delaySeconds ?? 0,
+            MessageGroupId: message.groupId,
           })),
         }),
       );

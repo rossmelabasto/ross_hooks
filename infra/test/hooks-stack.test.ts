@@ -349,9 +349,31 @@ it('has nothing with a fixed hourly price', () => {
   );
 });
 
+describe('reconcile', () => {
+  it('runs every hour and can only touch the table', () => {
+    template.hasResourceProperties('AWS::Events::Rule', { ScheduleExpression: 'rate(1 hour)' });
+    expect(permissions('Reconcile')).toEqual({
+      'Table.Arn': ['dynamodb:PutItem', 'dynamodb:Query', 'dynamodb:UpdateItem'],
+      'Table.Arn,/index/*': ['dynamodb:Query'],
+      'StreamFailures.Arn': ['sqs:GetQueueAttributes', 'sqs:GetQueueUrl', 'sqs:SendMessage'],
+    });
+  });
+
+  it('leaves its failures in a queue that has an alarm', () => {
+    template.hasResourceProperties('AWS::Lambda::EventInvokeConfig', {
+      FunctionName: { Ref: lambda('Reconcile').id },
+      DestinationConfig: {
+        OnFailure: { Destination: { 'Fn::GetAtt': [queue('StreamFailures').id, 'Arn'] } },
+      },
+    });
+  });
+});
+
 describe('demo', () => {
   it('is not created unless an app is given', () => {
-    template.resourceCountIs('AWS::Events::Rule', 0);
+    expect(Object.keys(template.findResources('AWS::Events::Rule'))).toEqual([
+      expect.stringMatching(/^ReconcileSchedule/),
+    ]);
   });
 
   it('publishes on a schedule and can only touch the table', () => {

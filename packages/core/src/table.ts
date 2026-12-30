@@ -43,6 +43,8 @@ export const keys = {
     pk: `EV#${eventId}`,
     sk: `DX#${endpointId}`,
   }),
+  // Only apps carry it: listing them never reads anything else.
+  apps: 'APPS',
   eventsByApp: (appId: string) => `APP#${appId}#EV`,
   // Only dead deliveries carry these attributes, so the index stays tiny.
   deadByApp: (appId: string) => `APP#${appId}#DEAD`,

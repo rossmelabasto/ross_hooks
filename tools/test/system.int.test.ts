@@ -196,6 +196,7 @@ describe('recovery', () => {
       checked: 2,
       fannedOut: 1,
       rescheduled: 1,
+      complete: true,
     });
     await finished(lostMessage);
     await finished(lostFanOut);

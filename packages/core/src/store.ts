@@ -89,12 +89,43 @@ export class Store {
     await this.db.send(
       new TransactWriteCommand({
         TransactItems: [
-          { Put: { TableName: this.table, Item: { ...keys.app(app.id), kind: 'app', ...app } } },
+          {
+            Put: {
+              TableName: this.table,
+              Item: {
+                ...keys.app(app.id),
+                gsi1pk: keys.apps,
+                gsi1sk: app.id,
+                kind: 'app',
+                ...app,
+              },
+            },
+          },
           { Put: { TableName: this.table, Item: item } },
         ],
       }),
     );
     return { app, apiKey };
+  }
+
+  listApps(limit: number, cursor?: string): Promise<Page<App>> {
+    return this.page<App>('gsi1', keys.apps, limit, cursor);
+  }
+
+  /** Adds an app created before `listApps` existed to the list. Safe to repeat. */
+  async indexApp(appId: string): Promise<boolean> {
+    const updated = await this.conditional(() =>
+      this.db.send(
+        new UpdateCommand({
+          TableName: this.table,
+          Key: keys.app(appId),
+          UpdateExpression: 'SET gsi1pk = :apps, gsi1sk = :id',
+          ConditionExpression: 'attribute_exists(pk)',
+          ExpressionAttributeValues: { ':apps': keys.apps, ':id': appId },
+        }),
+      ),
+    );
+    return updated !== undefined;
   }
 
   async createKey(appId: string, access: KeyAccess): Promise<string | undefined> {
